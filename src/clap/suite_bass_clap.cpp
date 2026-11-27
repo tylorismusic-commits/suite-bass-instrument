@@ -145,6 +145,7 @@ private:
     XFlush(dpy);
 
     panel_.loadFont(bundleResourceDir());
+    panel_.loadImages(bundleResourceDir());
     cairo_surface_t* windowSurface =
         cairo_xlib_surface_create(dpy, win, DefaultVisual(dpy, screen),
                                   current.width, current.height);

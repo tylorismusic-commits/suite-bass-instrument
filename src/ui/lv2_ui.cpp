@@ -290,6 +290,7 @@ LV2UI_Handle uiInstantiate(const LV2UI_Descriptor*, const char* /*pluginUri*/,
 
   std::string dir = bundlePath ? bundlePath : "";
   ui->panel.loadFont(dir);
+  ui->panel.loadImages(dir);
 
   // Ask for the logical size once, so a host that sizes the window from the
   // widget's preferred size opens us at 1040x640.  After this the host owns

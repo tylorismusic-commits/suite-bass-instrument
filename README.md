@@ -33,8 +33,12 @@ The editor reports `LIBRARY MISSING` when it cannot find the library.
 
 - **Blue / Black** bass selection (blue picked bridge pickup, black
   fingerstyle neck pickup), normal and warm programs.
-- **Live fretboard**: note-on dots, note name, string/fret readout, and an
+- **Live fretboard**, shown from the player's perspective: low notes sit on
+  the top string by the headstock, and higher notes move up the fretboard or
+  down to the next string. Note-on dots, note name, string/fret readout, and an
   `EXT` marker for the blue bass's extended low range.
+- Real **CC0 photographs** of both basses from the library's user guide, tinted
+  into the Suite stage.
 - **Articulation** keyswitches for the black bass: Pluck, Ghost, Staccato,
   Behind the bridge, Behind the bridge open.
 - **Performance**: Swell, Preroll, Humanize, Release, Mono, Low String.
@@ -62,7 +66,8 @@ The CLAP bundle is `~/.clap/SuiteBass.clap`; the LV2 bundle is
 
 ## Credits
 
-- Sample library: Drogomir Smolken / **Karoryfer Samples**, CC0.
+- Sample library and instrument photographs: Drogomir Smolken /
+  **Karoryfer Samples**, CC0.
 - SFZ engine: **sfizz**, BSD-2-Clause.
 - Editor font: **Jost**, SIL OFL 1.1.
 - Plugin code: GPL-3.0-or-later.

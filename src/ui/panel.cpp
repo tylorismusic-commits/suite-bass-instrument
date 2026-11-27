@@ -37,13 +37,18 @@ constexpr double kBodyX = 42.0;
 constexpr double kBodyY = 74.0;
 constexpr double kBodyW = 292.0;
 constexpr double kBodyH = 278.0;
-constexpr double kNutX = 342.0;
-constexpr double kFretEndX = 926.0;
-constexpr double kFretTopNut = 168.0;
-constexpr double kFretBotNut = 312.0;
-constexpr double kFretTopEnd = 186.0;
-constexpr double kFretBotEnd = 294.0;
-constexpr double kStringY[5] = {288.0, 264.0, 240.0, 216.0, 192.0};
+// Neck runs from the body (left) to the headstock (right). The nut is at the
+// headstock end, so fret spacing is widest by the nut and narrows toward the
+// body, exactly like a real bass.
+constexpr double kBridgeX = 106.0;
+constexpr double kNutX = 850.0;
+constexpr double kFretBodyX = 340.0;
+constexpr double kFretTopBody = 202.0;
+constexpr double kFretBotBody = 278.0;
+constexpr double kFretTopNut = 216.0;
+constexpr double kFretBotNut = 264.0;
+constexpr double kStringBridge[5] = {198.0, 218.0, 238.0, 258.0, 278.0};
+constexpr double kStringNut[5] = {226.0, 234.0, 242.0, 250.0, 258.0};
 constexpr int kOpenKey[5] = {35, 40, 45, 50, 55};
 constexpr int kFrets = 21;
 
@@ -72,17 +77,28 @@ double knobAngle(double v) { return (135.0 + 270.0 * v) * kPi / 180.0; }
 double fretPos(int fret) {
   const double end = std::pow(2.0, -kFrets / 12.0);
   const double f = std::pow(2.0, -std::min(std::max(fret, 0), kFrets) / 12.0);
-  return kNutX + (kFretEndX - kNutX) * (1.0 - f) / (1.0 - end);
+  return kNutX - (kNutX - kFretBodyX) * (1.0 - f) / (1.0 - end);
 }
 
 double fretTop(double x) {
-  const double t = (x - kNutX) / (kFretEndX - kNutX);
-  return kFretTopNut + (kFretTopEnd - kFretTopNut) * t;
+  const double t = std::clamp((x - kFretBodyX) / (kNutX - kFretBodyX), 0.0, 1.0);
+  return kFretTopBody + (kFretTopNut - kFretTopBody) * t;
 }
 
 double fretBottom(double x) {
-  const double t = (x - kNutX) / (kFretEndX - kNutX);
-  return kFretBotNut + (kFretBotEnd - kFretBotNut) * t;
+  const double t = std::clamp((x - kFretBodyX) / (kNutX - kFretBodyX), 0.0, 1.0);
+  return kFretBotBody + (kFretBotNut - kFretBotBody) * t;
+}
+
+// String 0 is the low B at the bottom, string 4 the high G at the top.
+double stringY(int string, double x) {
+  if (string < 0 || string > 4) {
+    return 240.0;
+  }
+  const double t =
+      std::clamp((x - kBridgeX) / (kNutX - kBridgeX), 0.0, 1.0);
+  return kStringBridge[string] +
+         (kStringNut[string] - kStringBridge[string]) * t;
 }
 
 const char* const kNoteNames[12] = {"C",  "C#", "D",  "D#", "E",  "F",
@@ -111,9 +127,10 @@ bool Panel::noteToFret(int key, int program, int* string, int* fret) {
   }
   int best = 99;
   int bestString = -1;
+  const int maxFret = program == 0 ? 20 : 21;
   for (int s = 0; s < 5; ++s) {
     const int f = key - kOpenKey[s];
-    if (f >= 0 && f <= kFrets && f < best) {
+    if (f >= 0 && f <= maxFret && f < best) {
       best = f;
       bestString = s;
     }
@@ -158,6 +175,12 @@ Panel::~Panel() {
   if (grain_) {
     cairo_surface_destroy(grain_);
   }
+  if (bluePhoto_) {
+    cairo_surface_destroy(bluePhoto_);
+  }
+  if (blackPhoto_) {
+    cairo_surface_destroy(blackPhoto_);
+  }
 }
 
 void Panel::loadFont(const std::string& dir) {
@@ -184,6 +207,29 @@ void Panel::loadFont(const std::string& dir) {
   ft_ = lib;
   ftFace_ = face;
   font_ = cf;
+}
+
+void Panel::loadImages(const std::string& dir) {
+  cairo_surface_t* blue =
+      cairo_image_surface_create_from_png((dir + "/blue_bass.png").c_str());
+  if (cairo_surface_status(blue) != CAIRO_STATUS_SUCCESS) {
+    cairo_surface_destroy(blue);
+    blue = nullptr;
+  }
+  cairo_surface_t* black =
+      cairo_image_surface_create_from_png((dir + "/black_bass.png").c_str());
+  if (cairo_surface_status(black) != CAIRO_STATUS_SUCCESS) {
+    cairo_surface_destroy(black);
+    black = nullptr;
+  }
+  if (bluePhoto_) {
+    cairo_surface_destroy(bluePhoto_);
+  }
+  if (blackPhoto_) {
+    cairo_surface_destroy(blackPhoto_);
+  }
+  bluePhoto_ = blue;
+  blackPhoto_ = black;
 }
 
 void Panel::text(cairo_t* cr, const char* s, double x, double y, double size,
@@ -364,8 +410,13 @@ void Panel::drawStage(cairo_t* cr, const PanelState& state) const {
   }
   cairo_stroke(cr);
 
-  drawBass(cr, state);
-  drawFretboard(cr, state);
+  if ((state.program == 0 && bluePhoto_) ||
+      (state.program == 1 && blackPhoto_)) {
+    drawPhotoStage(cr, state);
+  } else {
+    drawBass(cr, state);
+    drawFretboard(cr, state);
+  }
 
   // Program badge.
   const char* bass = state.program == 0 ? "BLUE BASS" : "BLACK BASS";
@@ -418,6 +469,153 @@ void Panel::drawStage(cairo_t* cr, const PanelState& state) const {
   }
 }
 
+void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
+  cairo_surface_t* img = state.program == 0 ? bluePhoto_ : blackPhoto_;
+  if (!img) {
+    return;
+  }
+  const int iw = cairo_image_surface_get_width(img);
+  const int ih = cairo_image_surface_get_height(img);
+  double scale = 0.0;
+  double ox = 0.0;
+  double oy = 0.0;
+  // Fit the whole instrument in the stage; the photographs are framed
+  // differently, so each keeps its own aspect and is centred.
+  scale = 304.0 / ih;
+  ox = (kPanelWidth - iw * scale) * 0.5;
+  oy = 56.0;
+
+  cairo_save(cr);
+  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
+  cairo_clip(cr);
+  cairo_translate(cr, ox, oy);
+  cairo_scale(cr, scale, scale);
+  cairo_set_source_surface(cr, img, 0, 0);
+  cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
+  cairo_paint(cr);
+  cairo_restore(cr);
+
+  cairo_save(cr);
+  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
+  cairo_clip(cr);
+
+  // Tint the wood-floor photograph into the Suite stage.
+  cairo_set_operator(cr, CAIRO_OPERATOR_MULTIPLY);
+  const Rgb tint = state.program == 0 ? Rgb{0.74, 0.84, 1.0}
+                                      : Rgb{0.80, 0.73, 0.66};
+  setRgb(cr, tint);
+  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
+  cairo_fill(cr);
+  cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+
+  // Dark wash and vignette so the instrument sits in the UI.
+  setRgb(cr, {0.015, 0.025, 0.040}, 0.20);
+  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
+  cairo_fill(cr);
+
+  cairo_pattern_t* vignette = cairo_pattern_create_radial(
+      kPanelWidth * 0.5, 210, 80, kPanelWidth * 0.5, 210, 620);
+  cairo_pattern_add_color_stop_rgba(vignette, 0.0, 0, 0, 0, 0.0);
+  cairo_pattern_add_color_stop_rgba(vignette, 0.62, 0.0, 0.01, 0.02, 0.18);
+  cairo_pattern_add_color_stop_rgba(vignette, 1.0, 0.0, 0.005, 0.012, 0.86);
+  cairo_set_source(cr, vignette);
+  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
+  cairo_fill(cr);
+  cairo_pattern_destroy(vignette);
+
+  cairo_pattern_t* fade = cairo_pattern_create_linear(0, 300, 0, 360);
+  cairo_pattern_add_color_stop_rgba(fade, 0.0, 0.015, 0.022, 0.032, 0.0);
+  cairo_pattern_add_color_stop_rgba(fade, 1.0, 0.025, 0.032, 0.045, 0.92);
+  cairo_set_source(cr, fade);
+  cairo_rectangle(cr, 0, 300, kPanelWidth, 60);
+  cairo_fill(cr);
+  cairo_pattern_destroy(fade);
+  cairo_restore(cr);
+
+  drawPhotoDots(cr, state, ox, oy, scale);
+}
+
+void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state, double ox,
+                          double oy, double scale) const {
+  struct PhotoCal {
+    double nutX, nutTop, nutBot, bodyX, bodyTop, bodyBot;
+    int frets;
+  };
+  // Calibration in the 1600-pixel-wide source images.
+  static const PhotoCal blue{1281.0, 257.0, 311.0, 493.0, 268.0, 332.0, 20};
+  static const PhotoCal black{1302.0, 281.0, 339.0, 641.0, 275.0, 354.0, 21};
+  const PhotoCal& cal = state.program == 0 ? blue : black;
+  static const double blueBodyY[5] = {292.0, 312.0, 332.0, 352.0, 372.0};
+  static const double blueNutY[5] = {265.0, 279.0, 293.0, 307.0, 321.0};
+  static const double blackBodyY[5] = {281.0, 297.0, 314.0, 331.0, 348.0};
+  static const double blackNutY[5] = {285.0, 297.0, 309.0, 321.0, 333.0};
+  const double* bodyY = state.program == 0 ? blueBodyY : blackBodyY;
+  const double* nutY = state.program == 0 ? blueNutY : blackNutY;
+  const double denom = 1.0 - std::pow(2.0, -cal.frets / 12.0);
+  auto gpos = [&](int f) {
+    const int ff = std::clamp(f, 0, cal.frets);
+    return (1.0 - std::pow(2.0, -ff / 12.0)) / denom;
+  };
+
+  const Rgb accent = state.program == 0 ? kBlueHot : kAmber;
+  for (int n = 28; n <= 74; ++n) {
+    const float life = std::max(state.hit[n], state.active[n] ? 0.45f : 0.0f);
+    if (life <= 0.01f) {
+      continue;
+    }
+    int string = -1;
+    int fret = -1;
+    if (!noteToFret(n, state.program, &string, &fret)) {
+      continue;
+    }
+    double g = 0.02;
+    if (fret > 0) {
+      g = (gpos(fret - 1) + gpos(fret)) * 0.5;
+    } else if (fret < 0) {
+      g = 0.012;
+    }
+    const double px = cal.nutX + (cal.bodyX - cal.nutX) * g;
+    // Each string is drawn straight from the nut to the body end in the
+    // photograph; interpolate its own row instead of assuming equal spacing.
+    const double py = nutY[string] + (bodyY[string] - nutY[string]) * g;
+    const double x = ox + px * scale;
+    const double y = oy + py * scale;
+    const double base = state.program == 0 ? 4.2 : 3.4;
+    const double grow = state.program == 0 ? 2.0 : 1.6;
+    const double r = base + grow * life;
+
+    cairo_pattern_t* glow =
+        cairo_pattern_create_radial(x, y, 1, x, y, std::max(10.0, r * 3.4));
+    cairo_pattern_add_color_stop_rgba(glow, 0.0, accent.r, accent.g, accent.b,
+                                      0.55 * life);
+    cairo_pattern_add_color_stop_rgba(glow, 0.45, accent.r, accent.g, accent.b,
+                                      0.16 * life);
+    cairo_pattern_add_color_stop_rgba(glow, 1.0, accent.r, accent.g, accent.b,
+                                      0.0);
+    cairo_set_source(cr, glow);
+    cairo_arc(cr, x, y, std::max(10.0, r * 3.4), 0, 2 * kPi);
+    cairo_fill(cr);
+    cairo_pattern_destroy(glow);
+
+    setRgb(cr, accent, 0.25 + 0.7 * life);
+    cairo_arc(cr, x, y, r, 0, 2 * kPi);
+    cairo_fill(cr);
+    setRgb(cr, {1, 1, 1}, 0.85 * life);
+    cairo_arc(cr, x, y, std::max(1.2, r * 0.38), 0, 2 * kPi);
+    cairo_fill(cr);
+    if (state.active[n]) {
+      setRgb(cr, {1, 1, 1}, 0.55);
+      cairo_set_line_width(cr, 1.0);
+      cairo_arc(cr, x, y, r + 2.0, 0, 2 * kPi);
+      cairo_stroke(cr);
+    }
+    if (fret < 0) {
+      setRgb(cr, accent, 0.9);
+      text(cr, "EXT", x, y + 14, 6.0, 1, accent.r, accent.g, accent.b);
+    }
+  }
+}
+
 void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
   const bool blue = state.program == 0;
   const Rgb bodyTop = blue ? Rgb{0.38, 0.62, 0.82} : Rgb{0.145, 0.170, 0.210};
@@ -439,17 +637,18 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
 
   // Body shape.
   cairo_new_path(cr);
-  cairo_move_to(cr, 248, 84);
-  cairo_curve_to(cr, 286, 80, 318, 94, 326, 118);
-  cairo_curve_to(cr, 334, 144, 324, 168, 304, 180);
-  cairo_curve_to(cr, 290, 190, 282, 200, 278, 212);
-  cairo_curve_to(cr, 290, 242, 296, 276, 288, 304);
-  cairo_curve_to(cr, 310, 316, 320, 330, 306, 344);
-  cairo_curve_to(cr, 292, 354, 262, 346, 244, 330);
-  cairo_curve_to(cr, 202, 352, 124, 356, 78, 332);
-  cairo_curve_to(cr, 40, 312, 26, 262, 30, 210);
-  cairo_curve_to(cr, 34, 154, 64, 108, 112, 90);
-  cairo_curve_to(cr, 162, 72, 216, 74, 248, 84);
+  cairo_move_to(cr, 300, 96);
+  cairo_curve_to(cr, 332, 100, 346, 126, 340, 154);
+  cairo_curve_to(cr, 334, 174, 318, 186, 300, 192);
+  cairo_curve_to(cr, 312, 214, 318, 242, 314, 266);
+  cairo_curve_to(cr, 330, 280, 344, 310, 338, 332);
+  cairo_curve_to(cr, 332, 352, 314, 362, 292, 360);
+  cairo_curve_to(cr, 276, 358, 260, 344, 250, 330);
+  cairo_curve_to(cr, 220, 352, 160, 362, 112, 348);
+  cairo_curve_to(cr, 58, 334, 28, 296, 26, 248);
+  cairo_curve_to(cr, 24, 196, 38, 144, 72, 112);
+  cairo_curve_to(cr, 112, 78, 190, 68, 250, 78);
+  cairo_curve_to(cr, 278, 83, 294, 89, 300, 96);
   cairo_close_path(cr);
 
   cairo_pattern_t* fill = cairo_pattern_create_linear(60, 80, 280, 340);
@@ -480,17 +679,18 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
   // Gloss highlight on the upper bout.
   cairo_save(cr);
   cairo_new_path(cr);
-  cairo_move_to(cr, 248, 84);
-  cairo_curve_to(cr, 286, 80, 318, 94, 326, 118);
-  cairo_curve_to(cr, 334, 144, 324, 168, 304, 180);
-  cairo_curve_to(cr, 290, 190, 282, 200, 278, 212);
-  cairo_curve_to(cr, 290, 242, 296, 276, 288, 304);
-  cairo_curve_to(cr, 310, 316, 320, 330, 306, 344);
-  cairo_curve_to(cr, 292, 354, 262, 346, 244, 330);
-  cairo_curve_to(cr, 202, 352, 124, 356, 78, 332);
-  cairo_curve_to(cr, 40, 312, 26, 262, 30, 210);
-  cairo_curve_to(cr, 34, 154, 64, 108, 112, 90);
-  cairo_curve_to(cr, 162, 72, 216, 74, 248, 84);
+  cairo_move_to(cr, 300, 96);
+  cairo_curve_to(cr, 332, 100, 346, 126, 340, 154);
+  cairo_curve_to(cr, 334, 174, 318, 186, 300, 192);
+  cairo_curve_to(cr, 312, 214, 318, 242, 314, 266);
+  cairo_curve_to(cr, 330, 280, 344, 310, 338, 332);
+  cairo_curve_to(cr, 332, 352, 314, 362, 292, 360);
+  cairo_curve_to(cr, 276, 358, 260, 344, 250, 330);
+  cairo_curve_to(cr, 220, 352, 160, 362, 112, 348);
+  cairo_curve_to(cr, 58, 334, 28, 296, 26, 248);
+  cairo_curve_to(cr, 24, 196, 38, 144, 72, 112);
+  cairo_curve_to(cr, 112, 78, 190, 68, 250, 78);
+  cairo_curve_to(cr, 278, 83, 294, 89, 300, 96);
   cairo_close_path(cr);
   cairo_clip(cr);
   cairo_pattern_t* gloss = cairo_pattern_create_radial(118, 142, 8, 118, 142, 190);
@@ -509,17 +709,17 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
   setRgb(cr, blue ? Rgb{0.78, 0.90, 1.0} : Rgb{0.62, 0.69, 0.80}, 0.55);
   cairo_set_line_width(cr, 1.0);
   cairo_new_path(cr);
-  cairo_move_to(cr, 248, 90);
-  cairo_curve_to(cr, 284, 86, 312, 99, 320, 120);
-  cairo_curve_to(cr, 327, 143, 318, 164, 300, 176);
-  cairo_curve_to(cr, 286, 186, 277, 199, 273, 212);
-  cairo_curve_to(cr, 285, 242, 291, 275, 283, 302);
-  cairo_curve_to(cr, 302, 314, 313, 330, 301, 341);
-  cairo_curve_to(cr, 289, 350, 263, 342, 246, 326);
-  cairo_curve_to(cr, 202, 347, 126, 351, 81, 328);
-  cairo_curve_to(cr, 45, 309, 32, 261, 36, 211);
-  cairo_curve_to(cr, 40, 157, 68, 113, 114, 96);
-  cairo_curve_to(cr, 163, 78, 216, 80, 248, 90);
+  cairo_move_to(cr, 300, 102);
+  cairo_curve_to(cr, 328, 106, 340, 129, 334, 154);
+  cairo_curve_to(cr, 329, 172, 315, 183, 298, 189);
+  cairo_curve_to(cr, 308, 214, 313, 242, 309, 266);
+  cairo_curve_to(cr, 324, 281, 338, 310, 332, 331);
+  cairo_curve_to(cr, 327, 348, 312, 356, 293, 355);
+  cairo_curve_to(cr, 278, 353, 263, 341, 253, 327);
+  cairo_curve_to(cr, 221, 349, 161, 356, 114, 343);
+  cairo_curve_to(cr, 63, 329, 34, 294, 32, 248);
+  cairo_curve_to(cr, 30, 197, 43, 148, 76, 117);
+  cairo_curve_to(cr, 115, 85, 190, 74, 249, 84);
   cairo_stroke(cr);
 
   // Pickguard.
@@ -558,24 +758,24 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
 
   // Bridge and pickups.
   setRgb(cr, {0.12, 0.13, 0.15});
-  roundRect(cr, 90, 196, 24, 84, 4);
+  roundRect(cr, 90, 196, 24, 86, 4);
   cairo_fill(cr);
   setRgb(cr, {0.62, 0.66, 0.70}, 0.9);
-  roundRect(cr, 94, 202, 16, 72, 3);
+  roundRect(cr, 94, 202, 16, 74, 3);
   cairo_set_line_width(cr, 1.0);
   cairo_stroke(cr);
   for (int i = 0; i < 2; ++i) {
-    const double py = 202.0 + i * 54.0;
+    const double px = 166.0 + i * 58.0;
     setRgb(cr, {0.045, 0.05, 0.06});
-    roundRect(cr, 154, py, 78, 26, 4);
+    roundRect(cr, px, 204, 24, 72, 5);
     cairo_fill(cr);
     setRgb(cr, {0.62, 0.68, 0.76}, 0.55);
     cairo_set_line_width(cr, 1.0);
-    roundRect(cr, 154.5, py + 0.5, 77, 25, 4);
+    roundRect(cr, px + 0.5, 204.5, 23, 71, 5);
     cairo_stroke(cr);
-    setRgb(cr, {0.55, 0.58, 0.62}, 0.55);
-    for (int pole = 0; pole < 6; ++pole) {
-      cairo_arc(cr, 164 + pole * 12, py + 13, 1.6, 0, 2 * kPi);
+    setRgb(cr, {0.58, 0.62, 0.68}, 0.65);
+    for (int pole = 0; pole < 5; ++pole) {
+      cairo_arc(cr, px + 12, 214 + pole * 12, 1.7, 0, 2 * kPi);
       cairo_fill(cr);
     }
   }
@@ -602,10 +802,10 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
 
   // Neck blank.
   cairo_new_path(cr);
-  cairo_move_to(cr, 300, 174);
-  cairo_line_to(cr, 934, 184);
-  cairo_line_to(cr, 934, 298);
-  cairo_line_to(cr, 300, 306);
+  cairo_move_to(cr, 300, 196);
+  cairo_line_to(cr, 850, 210);
+  cairo_line_to(cr, 850, 270);
+  cairo_line_to(cr, 300, 284);
   cairo_close_path(cr);
   cairo_pattern_t* neck = cairo_pattern_create_linear(300, 180, 934, 300);
   const Rgb n0 = blue ? Rgb{0.66, 0.50, 0.32} : Rgb{0.26, 0.17, 0.12};
@@ -618,10 +818,10 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
 
   // Fingerboard.
   cairo_new_path(cr);
-  cairo_move_to(cr, 336, 170);
-  cairo_line_to(cr, 930, 186);
-  cairo_line_to(cr, 930, 294);
-  cairo_line_to(cr, 336, 310);
+  cairo_move_to(cr, 340, 202);
+  cairo_line_to(cr, 850, 216);
+  cairo_line_to(cr, 850, 264);
+  cairo_line_to(cr, 340, 278);
   cairo_close_path(cr);
   cairo_pattern_t* board = cairo_pattern_create_linear(336, 180, 336, 310);
   cairo_pattern_add_color_stop_rgb(board, 0.0, 0.115, 0.080, 0.058);
@@ -636,12 +836,12 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
 
   // Neck/headstock.
   cairo_new_path(cr);
-  cairo_move_to(cr, 930, 184);
-  cairo_curve_to(cr, 958, 180, 982, 186, 1006, 196);
-  cairo_curve_to(cr, 1018, 204, 1018, 276, 1006, 286);
-  cairo_curve_to(cr, 982, 294, 958, 300, 930, 296);
+  cairo_move_to(cr, 850, 210);
+  cairo_curve_to(cr, 890, 206, 936, 212, 972, 220);
+  cairo_curve_to(cr, 996, 226, 996, 254, 972, 260);
+  cairo_curve_to(cr, 936, 268, 890, 272, 850, 270);
   cairo_close_path(cr);
-  cairo_pattern_t* hs = cairo_pattern_create_linear(930, 200, 1018, 282);
+  cairo_pattern_t* hs = cairo_pattern_create_linear(850, 210, 996, 260);
   cairo_pattern_add_color_stop_rgb(hs, 0.0, n0.r, n0.g, n0.b);
   cairo_pattern_add_color_stop_rgb(hs, 1.0, n1.r, n1.g, n1.b);
   cairo_set_source(cr, hs);
@@ -653,8 +853,8 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
 
   // Tuners.
   for (int i = 0; i < 5; ++i) {
-    const double tx = 944 + i * 14.5;
-    const double ty = (i % 2 == 0) ? 196.0 : 284.0;
+    const double tx = 872 + i * 20.0;
+    const double ty = (i % 2 == 0) ? 218.0 : 256.0;
     setRgb(cr, {0.10, 0.11, 0.13});
     cairo_arc(cr, tx, ty, 4.6, 0, 2 * kPi);
     cairo_fill(cr);
@@ -664,27 +864,31 @@ void Panel::drawBass(cairo_t* cr, const PanelState& state) const {
     cairo_stroke(cr);
   }
   setRgb(cr, {0.08, 0.09, 0.10}, 0.9);
-  roundRect(cr, 952, 233, 30, 14, 3);
+  roundRect(cr, 890, 232, 34, 12, 3);
   cairo_fill(cr);
 
-  // Strings over the body and neck.
+  // Strings over the body, the tapering neck and the headstock.
   for (int i = 0; i < 5; ++i) {
-    const double y = kStringY[i];
+    const double yb = kStringBridge[i];
+    const double yn = kStringNut[i];
     const double w = 2.5 - i * 0.32;
+    auto stringPath = [&](double dy) {
+      cairo_new_path(cr);
+      cairo_move_to(cr, kBridgeX, yb + dy);
+      cairo_line_to(cr, kNutX, yn + dy);
+      cairo_line_to(cr, 1000, yn + dy);
+    };
     setRgb(cr, {0, 0, 0}, 0.55);
     cairo_set_line_width(cr, w + 1.4);
-    cairo_move_to(cr, 112, y);
-    cairo_line_to(cr, 990, y);
+    stringPath(0.8);
     cairo_stroke(cr);
     setRgb(cr, {0.78, 0.82, 0.86}, 0.9);
     cairo_set_line_width(cr, w);
-    cairo_move_to(cr, 112, y);
-    cairo_line_to(cr, 990, y);
+    stringPath(0.0);
     cairo_stroke(cr);
     setRgb(cr, {1, 1, 1}, 0.45);
     cairo_set_line_width(cr, std::max(0.6, w * 0.35));
-    cairo_move_to(cr, 112, y - 0.6);
-    cairo_line_to(cr, 990, y - 0.6);
+    stringPath(-0.6);
     cairo_stroke(cr);
   }
 }
@@ -743,15 +947,15 @@ void Panel::drawFretboard(cairo_t* cr, const PanelState& state) const {
     if (!noteToFret(n, state.program, &string, &fret)) {
       continue;
     }
-    double x = kNutX + 14.0;
+    double x = kNutX - 10.0;
     if (fret > 0) {
       x = (fretPos(fret - 1) + fretPos(fret)) * 0.5;
     }
     if (fret < 0) {
-      x = kNutX + 8.0;
+      x = kNutX - 24.0;
     }
-    const double y = kStringY[string];
-    const double r = 8.0 + 5.0 * life;
+    const double y = stringY(string, x);
+    const double r = 7.0 + 4.0 * life;
 
     cairo_pattern_t* glow = cairo_pattern_create_radial(x, y, 1, x, y, r * 3.2);
     cairo_pattern_add_color_stop_rgba(glow, 0.0, accent.r, accent.g, accent.b,
@@ -901,7 +1105,9 @@ void Panel::drawControls(cairo_t* cr, const Shared& shared,
        state.program == 0 ? kBlueHot.b : kDim.b);
 
   // Credit and status.
-  text(cr, "Samples: Karoryfer Black And Blue Basses (CC0) · Drogomir Smolken",
+  text(cr,
+       "Samples & photos: Karoryfer Black And Blue Basses (CC0) · "
+       "Drogomir Smolken",
        24, 610, 7.0, 0, kDim.r, kDim.g, kDim.b);
   const char* status = "LIBRARY MISSING";
   Rgb statusColor = {0.95, 0.45, 0.35};

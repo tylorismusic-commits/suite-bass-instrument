@@ -42,6 +42,7 @@ public:
   Panel& operator=(const Panel&) = delete;
 
   void loadFont(const std::string& dir);
+  void loadImages(const std::string& dir);
   void tick(const Shared& shared, PanelState& state);
   void draw(cairo_t* cr, const Shared& shared, const PanelState& state);
 
@@ -73,6 +74,9 @@ private:
   void drawStage(cairo_t* cr, const PanelState& state) const;
   void drawBass(cairo_t* cr, const PanelState& state) const;
   void drawFretboard(cairo_t* cr, const PanelState& state) const;
+  void drawPhotoStage(cairo_t* cr, const PanelState& state) const;
+  void drawPhotoDots(cairo_t* cr, const PanelState& state, double ox, double oy,
+                     double scale) const;
   void drawControls(cairo_t* cr, const Shared& shared, const PanelState& state) const;
   void drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
                   const PanelState& state) const;
@@ -105,6 +109,8 @@ private:
   void* ft_ = nullptr;
   void* ftFace_ = nullptr;
   cairo_font_face_t* font_ = nullptr;
+  cairo_surface_t* bluePhoto_ = nullptr;
+  cairo_surface_t* blackPhoto_ = nullptr;
 };
 
 } // namespace suite

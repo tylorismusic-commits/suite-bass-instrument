@@ -11,6 +11,8 @@ Developer Challenge entry.
 
 The sample library is not bundled with the plugin. The instrument loads it
 from a user folder and credits the author in the editor and in this notice.
+The instrument photographs used in the editor are the CC0 product photos from
+the same library's user guide, by Drogomir Smolken.
 
 ## sfizz
 
