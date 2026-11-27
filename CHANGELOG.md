@@ -14,9 +14,9 @@
 - CC0 instrument photos cut out with a thin blurred rim and soft shadow.
 - Both basses are pinned at the same nut position, overall scale and horizontal
   neck angle; switching programs does not move or rescale the view. The
-  headstock stays in frame at the zoomed fretboard angle, with the body cropped
-  off the left like the reference instrument GUIs; their real body/neck
-  proportions are preserved.
+  headstock stays attached and runs mostly off the right edge while the
+  fretboard fills the stage; the body is framed like the reference instrument
+  GUIs and the real body/neck proportions are preserved.
 - Standard 5-string MIDI tuning is transposed internally into the library's
   one-octave-up SFZ map; open strings dot at the nut and the extended range
   fans out below it.

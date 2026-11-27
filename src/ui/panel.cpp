@@ -117,7 +117,7 @@ PhotoView photoView(int program) {
   // basses share the same nut position, scale and horizontal neck angle.
   v.scale = 0.78;
   v.angle = -std::atan2(v.nutY - bodyY, v.nutX - bodyX);
-  v.tx = 760.0;
+  v.tx = 950.0;
   v.ty = 225.0;
   return v;
 }
