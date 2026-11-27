@@ -1,0 +1,71 @@
+# Suite Bass
+
+**Version 0.1.0** · GPL-3.0-or-later · CLAP + LV2 · Linux
+
+A modern instrument interface around the free **Karoryfer Black And Blue
+Basses** sample library: a black hollowbody played with the fingers and a blue
+solidbody played with a pick, both 5-string and both mapped across a live
+fretboard with hit dots.
+
+> Samples: **Black And Blue Basses** by Drogomir Smolken / Karoryfer Samples,
+> released under CC0 1.0. This plugin does not redistribute the samples.
+> https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
+
+The editor is 1040×640. Blue is the default bass on load.
+
+![Suite Bass](docs/suite-bass.png)
+
+![Suite Bass — black bass](docs/suite-bass-black.png)
+
+## Sample library
+
+Download `Black_And_Blue_Basses_1002.zip` from the Karoryfer release and unpack
+it so this file exists:
+
+```text
+~/.local/share/suite-bass-instrument/Black_And_Blue_Basses/Programs/03-babyblue_all.sfz
+```
+
+Alternatively set `SUITE_BASS_LIBRARY` to the folder that contains `Programs/`.
+The editor reports `LIBRARY MISSING` when it cannot find the library.
+
+## Features
+
+- **Blue / Black** bass selection (blue picked bridge pickup, black
+  fingerstyle neck pickup), normal and warm programs.
+- **Live fretboard**: note-on dots, note name, string/fret readout, and an
+  `EXT` marker for the blue bass's extended low range.
+- **Articulation** keyswitches for the black bass: Pluck, Ghost, Staccato,
+  Behind the bridge, Behind the bridge open.
+- **Performance**: Swell, Preroll, Humanize, Release, Mono, Low String.
+- **Tone**: filter Cutoff and Resonance, vibrato Depth/Speed/Delay/Fade,
+  Tremolo, Wobble.
+- **Space**: Unison and Width.
+- **Output**: -24…+12 dB trim.
+
+The deeper SFZ controls are present in the parameter list for automation even
+where the first interface page keeps the surface focused.
+
+## Build
+
+Requirements: Linux, C++17, CMake ≥ 3.16, `lv2`, `cairo`, `freetype2`, `x11`.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCLAP_DIR="$HOME/.clap" -DLV2_DIR="$HOME/.lv2"
+cmake --build build -j"$(nproc)"
+cmake --install build
+```
+
+The CLAP bundle is `~/.clap/SuiteBass.clap`; the LV2 bundle is
+`~/.lv2/suite-bass.lv2`.
+
+## Credits
+
+- Sample library: Drogomir Smolken / **Karoryfer Samples**, CC0.
+- SFZ engine: **sfizz**, BSD-2-Clause.
+- Editor font: **Jost**, SIL OFL 1.1.
+- Plugin code: GPL-3.0-or-later.
+
+The DjinnBass reference was used only as a layout inspiration; no Submission
+Audio artwork or code is included.
