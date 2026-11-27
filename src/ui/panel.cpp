@@ -93,31 +93,31 @@ double fretBottom(double x) {
 // Both photographs are aligned by their fretboard: the body end maps to the
 // same point, the nut maps to the same point, and the neck is made horizontal.
 struct PhotoView {
-  double bodyX, bodyY;
+  double nutX, nutY;
   double scale, angle, tx, ty;
 };
 
 PhotoView photoView(int program) {
   PhotoView v{};
-  double nutX = 0.0;
-  double nutY = 0.0;
+  double bodyX = 0.0;
+  double bodyY = 0.0;
   if (program == 0) {
-    v.bodyX = 493.0;
-    v.bodyY = 300.0;
-    nutX = 1281.0;
-    nutY = 284.0;
+    bodyX = 493.0;
+    bodyY = 300.0;
+    v.nutX = 1281.0;
+    v.nutY = 284.0;
   } else {
-    v.bodyX = 641.0;
-    v.bodyY = 314.5;
-    nutX = 1302.0;
-    nutY = 310.0;
+    bodyX = 641.0;
+    bodyY = 314.5;
+    v.nutX = 1302.0;
+    v.nutY = 310.0;
   }
-  const double dx = nutX - v.bodyX;
-  const double dy = nutY - v.bodyY;
-  const double targetLength = 500.0;
-  v.scale = targetLength / std::hypot(dx, dy);
-  v.angle = -std::atan2(dy, dx);
-  v.tx = 300.0;
+  // Use one common scale for both instruments and pin the nut to the same
+  // place. The bodies keep their real sizes, but the neck/headstock never
+  // jumps when switching basses.
+  v.scale = 0.60;
+  v.angle = -std::atan2(v.nutY - bodyY, v.nutX - bodyX);
+  v.tx = 800.0;
   v.ty = 230.0;
   return v;
 }
@@ -531,7 +531,7 @@ void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
     cairo_translate(cr, v.tx, v.ty);
     cairo_rotate(cr, v.angle);
     cairo_scale(cr, v.scale, v.scale);
-    cairo_translate(cr, -v.bodyX, -v.bodyY);
+    cairo_translate(cr, -v.nutX, -v.nutY);
   };
   auto blit = [&](cairo_surface_t* s, double dx, double dy) {
     if (!s) return;
@@ -605,8 +605,8 @@ void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state) const {
     // Each string is drawn straight from the nut to the body end in the
     // photograph; interpolate its own row instead of assuming equal spacing.
     const double py = nutY[string] + (bodyY[string] - nutY[string]) * g;
-    const double dx = px - view.bodyX;
-    const double dy = py - view.bodyY;
+    const double dx = px - view.nutX;
+    const double dy = py - view.nutY;
     const double x =
         view.tx + view.scale * (ca * dx - sa * dy);
     const double y =

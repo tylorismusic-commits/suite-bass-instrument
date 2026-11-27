@@ -12,9 +12,10 @@
   library's one-octave-up SFZ map. Open strings dot at the nut; extended notes
   fan out below the nut.
 - CC0 instrument photos cut out with a thin blurred rim and soft shadow.
-- Both basses are aligned by the nut and fretboard so switching programs does
-  not move or rescale the neck; the full headstock and tuning pegs remain
-  visible.
+- Both basses are pinned at the same nut position, overall scale and horizontal
+  neck angle; switching programs does not move or rescale the view. Their real
+  body/neck proportions are preserved, and the whole headstock and tuning keys
+  stay in frame.
 - Standard 5-string MIDI tuning is transposed internally into the library's
   one-octave-up SFZ map; open strings dot at the nut and the extended range
   fans out below it.
