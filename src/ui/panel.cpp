@@ -117,7 +117,7 @@ PhotoView photoView(int program) {
   // basses share the same nut position, scale and horizontal neck angle.
   v.scale = 0.78;
   v.angle = -std::atan2(v.nutY - bodyY, v.nutX - bodyX);
-  v.tx = 950.0;
+  v.tx = 760.0;
   v.ty = 225.0;
   return v;
 }
@@ -527,13 +527,6 @@ void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
   cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
   cairo_clip(cr);
 
-  // Hide the headstock completely. The neck/fretboard ends at the nut, so no
-  // partial tuning keys are visible; open-string dots sit on the nut line and
-  // the extended range fans out on the dark stage to the right.
-  cairo_save(cr);
-  cairo_rectangle(cr, 0, 56, v.tx + 4.0, 304);
-  cairo_clip(cr);
-
   auto applyView = [&]() {
     cairo_translate(cr, v.tx, v.ty);
     cairo_rotate(cr, v.angle);
@@ -554,7 +547,6 @@ void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
   blit(shadow, 6.0, 8.0);
   blit(rim, 0.0, 0.0);
   blit(img, 0.0, 0.0);
-  cairo_restore(cr);
 
   cairo_pattern_t* fade = cairo_pattern_create_linear(0, 300, 0, 360);
   cairo_pattern_add_color_stop_rgba(fade, 0.0, 0.015, 0.022, 0.032, 0.0);
