@@ -40,9 +40,9 @@ The editor reports `LIBRARY MISSING` when it cannot find the library.
 - Real **CC0 photographs** of both basses from the library's user guide, cut
   out with a thin rim and soft shadow for the Suite stage. Both basses are
   pinned at the same nut position, overall scale and horizontal neck angle, so
-  switching programs never moves or rescales the view. Their real body and neck
-  proportions are preserved, and the full headstock with tuning keys stays in
-  frame.
+  switching programs never moves or rescales the view. The headstock is cropped
+  at the nut and the fretboard fills the stage, like the reference instrument
+  GUIs; their real body and neck proportions are preserved.
 - Open strings show their dot **at the nut**; the blue bass's extended low
   range (E0–A♯0) fans out just below the nut with an `EXT` marker.
 - **Articulation** keyswitches for the black bass: Pluck, Ghost, Staccato,
