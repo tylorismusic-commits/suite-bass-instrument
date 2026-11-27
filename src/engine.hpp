@@ -116,15 +116,17 @@ public:
     {
       std::lock_guard<std::mutex> lock(synthMutex_);
       if (synth_) {
-        sfizz_send_note_on(synth_, 0, note, velocity);
+        // The library's playable range is one octave above standard bass
+        // MIDI notes (its low B sample is key 35 and sounds B0).
+        sfizz_send_note_on(synth_, 0, note + 12, velocity);
       }
     }
     if (!shared_) {
       return;
     }
     const bool playable =
-        note >= 28 && note <= 74 &&
-        (params_.program == 0 || note >= 35);  // keyswitches are not notes
+        params_.program == 0 ? (note >= 16 && note <= 63)
+                             : (note >= 23 && note <= 64);
     if (playable) {
       shared_->noteOnUi(note, velocity);
     }
@@ -134,10 +136,10 @@ public:
     {
       std::lock_guard<std::mutex> lock(synthMutex_);
       if (synth_) {
-        sfizz_send_note_off(synth_, 0, note, velocity);
+        sfizz_send_note_off(synth_, 0, note + 12, velocity);
       }
     }
-    if (shared_ && note >= 28 && note <= 74) {
+    if (shared_ && note >= 16 && note <= 64) {
       shared_->noteOffUi(note);
     }
   }

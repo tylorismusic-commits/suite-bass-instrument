@@ -30,8 +30,8 @@ void render(const char* path, double scale, int program, bool notes) {
   shared.loadedProgram.store(program * 2);
   shared.outPeak.store(0.55f);
   if (notes) {
-    shared.noteOnUi(program == 0 ? 47 : 52, 112);
-    shared.noteOnUi(program == 0 ? 62 : 67, 96);
+    shared.noteOnUi(23, 112);
+    shared.noteOnUi(program == 0 ? 35 : 40, 96);
   }
 
   suite::PanelState state;

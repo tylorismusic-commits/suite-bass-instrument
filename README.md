@@ -37,8 +37,10 @@ The editor reports `LIBRARY MISSING` when it cannot find the library.
   the top string by the headstock, and higher notes move up the fretboard or
   down to the next string. Note-on dots, note name, string/fret readout, and an
   `EXT` marker for the blue bass's extended low range.
-- Real **CC0 photographs** of both basses from the library's user guide, tinted
-  into the Suite stage.
+- Real **CC0 photographs** of both basses from the library's user guide, cut
+  out with a thin rim and soft shadow for the Suite stage.
+- Open strings show their dot **at the nut**; the blue bass's extended low
+  range (E0–A♯0) fans out just below the nut with an `EXT` marker.
 - **Articulation** keyswitches for the black bass: Pluck, Ghost, Staccato,
   Behind the bridge, Behind the bridge open.
 - **Performance**: Swell, Preroll, Humanize, Release, Mono, Low String.
@@ -49,6 +51,20 @@ The editor reports `LIBRARY MISSING` when it cannot find the library.
 
 The deeper SFZ controls are present in the parameter list for automation even
 where the first interface page keeps the surface focused.
+
+## Tuning and MIDI
+
+The instrument follows standard 5-string bass MIDI:
+
+```text
+B0 (23) · E1 (28) · A1 (33) · D2 (38) · G2 (43)
+```
+
+The blue bass adds E0–A♯0 below the low B and has 20 frets; the black bass has
+21 frets. The engine transposes incoming MIDI up one octave into the sample
+library's SFZ key map, so standard bass parts play at the correct pitch. The
+readout always shows sounding pitch, e.g. `B0` for the open low B and
+`STRING 5 · FRET 0`.
 
 ## Build
 

@@ -111,6 +111,10 @@ private:
   cairo_font_face_t* font_ = nullptr;
   cairo_surface_t* bluePhoto_ = nullptr;
   cairo_surface_t* blackPhoto_ = nullptr;
+  cairo_surface_t* blueShadow_ = nullptr;
+  cairo_surface_t* blackShadow_ = nullptr;
+  cairo_surface_t* blueRim_ = nullptr;
+  cairo_surface_t* blackRim_ = nullptr;
 };
 
 } // namespace suite

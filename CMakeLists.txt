@@ -118,6 +118,10 @@ add_custom_command(TARGET suite_bass_lv2 POST_BUILD
           "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/black_bass.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/blue_shadow.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/black_shadow.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/blue_rim.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/black_rim.png"
           "${SUITE_LV2_BUNDLE}/")
 add_custom_command(TARGET suite_bass_lv2_ui POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -127,6 +131,10 @@ add_custom_command(TARGET suite_bass_lv2_ui POST_BUILD
           "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/black_bass.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/blue_shadow.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/black_shadow.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/blue_rim.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/black_rim.png"
           "${SUITE_LV2_BUNDLE}/")
 
 # Install and distribution.
@@ -142,6 +150,10 @@ install(FILES
   "${SUITE_LV2_BUNDLE}/OFL.txt"
   "${SUITE_LV2_BUNDLE}/blue_bass.png"
   "${SUITE_LV2_BUNDLE}/black_bass.png"
+  "${SUITE_LV2_BUNDLE}/blue_shadow.png"
+  "${SUITE_LV2_BUNDLE}/black_shadow.png"
+  "${SUITE_LV2_BUNDLE}/blue_rim.png"
+  "${SUITE_LV2_BUNDLE}/black_rim.png"
   DESTINATION "${LV2_DIR}/suite-bass.lv2")
 
 add_custom_target(dist
@@ -168,4 +180,8 @@ add_custom_command(TARGET suite_bass_clap POST_BUILD
           "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/black_bass.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/blue_shadow.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/black_shadow.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/blue_rim.png"
+          "${CMAKE_SOURCE_DIR}/assets/bass/black_rim.png"
           "$<TARGET_FILE_DIR:suite_bass_clap>/SuiteBass.resources/")

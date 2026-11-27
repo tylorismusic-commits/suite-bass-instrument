@@ -135,7 +135,7 @@ int main(int argc, char** argv) {
   note.note_id = -1;
   note.port_index = 0;
   note.channel = 0;
-  note.key = 35;
+  note.key = 23;
   note.velocity = 0.8;
 
   // The 1 GB library loads on a worker thread. Retrigger the note while it

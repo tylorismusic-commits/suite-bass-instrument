@@ -49,7 +49,7 @@ constexpr double kFretTopNut = 216.0;
 constexpr double kFretBotNut = 264.0;
 constexpr double kStringBridge[5] = {198.0, 218.0, 238.0, 258.0, 278.0};
 constexpr double kStringNut[5] = {226.0, 234.0, 242.0, 250.0, 258.0};
-constexpr int kOpenKey[5] = {35, 40, 45, 50, 55};
+constexpr int kOpenKey[5] = {23, 28, 33, 38, 43};
 constexpr int kFrets = 21;
 
 void setRgb(cairo_t* cr, Rgb c, double a = 1.0) {
@@ -107,8 +107,7 @@ const char* const kNoteNames[12] = {"C",  "C#", "D",  "D#", "E",  "F",
 } // namespace
 
 std::string Panel::noteName(int key) {
-  // The library's playable keys sit one octave above the sounding pitch.
-  const int sounding = key - 12;
+  const int sounding = key;
   const int pc = ((sounding % 12) + 12) % 12;
   const int oct = sounding / 12 - 1;
   char buf[16];
@@ -117,8 +116,8 @@ std::string Panel::noteName(int key) {
 }
 
 bool Panel::noteToFret(int key, int program, int* string, int* fret) {
-  if (key < 35) {
-    if (program == 0 && key >= 28) {
+  if (key < 23) {
+    if (program == 0 && key >= 16) {
       *string = 0;
       *fret = -1;
       return true;
@@ -181,6 +180,10 @@ Panel::~Panel() {
   if (blackPhoto_) {
     cairo_surface_destroy(blackPhoto_);
   }
+  if (blueShadow_) cairo_surface_destroy(blueShadow_);
+  if (blackShadow_) cairo_surface_destroy(blackShadow_);
+  if (blueRim_) cairo_surface_destroy(blueRim_);
+  if (blackRim_) cairo_surface_destroy(blackRim_);
 }
 
 void Panel::loadFont(const std::string& dir) {
@@ -209,27 +212,36 @@ void Panel::loadFont(const std::string& dir) {
   font_ = cf;
 }
 
+namespace {
+cairo_surface_t* loadSurface(const std::string& path) {
+  cairo_surface_t* s = cairo_image_surface_create_from_png(path.c_str());
+  if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+    cairo_surface_destroy(s);
+    return nullptr;
+  }
+  return s;
+}
+} // namespace
+
 void Panel::loadImages(const std::string& dir) {
-  cairo_surface_t* blue =
-      cairo_image_surface_create_from_png((dir + "/blue_bass.png").c_str());
-  if (cairo_surface_status(blue) != CAIRO_STATUS_SUCCESS) {
-    cairo_surface_destroy(blue);
-    blue = nullptr;
-  }
-  cairo_surface_t* black =
-      cairo_image_surface_create_from_png((dir + "/black_bass.png").c_str());
-  if (cairo_surface_status(black) != CAIRO_STATUS_SUCCESS) {
-    cairo_surface_destroy(black);
-    black = nullptr;
-  }
-  if (bluePhoto_) {
-    cairo_surface_destroy(bluePhoto_);
-  }
-  if (blackPhoto_) {
-    cairo_surface_destroy(blackPhoto_);
-  }
+  cairo_surface_t* blue = loadSurface(dir + "/blue_bass.png");
+  cairo_surface_t* black = loadSurface(dir + "/black_bass.png");
+  cairo_surface_t* blueShadow = loadSurface(dir + "/blue_shadow.png");
+  cairo_surface_t* blackShadow = loadSurface(dir + "/black_shadow.png");
+  cairo_surface_t* blueRim = loadSurface(dir + "/blue_rim.png");
+  cairo_surface_t* blackRim = loadSurface(dir + "/black_rim.png");
+  if (bluePhoto_) cairo_surface_destroy(bluePhoto_);
+  if (blackPhoto_) cairo_surface_destroy(blackPhoto_);
+  if (blueShadow_) cairo_surface_destroy(blueShadow_);
+  if (blackShadow_) cairo_surface_destroy(blackShadow_);
+  if (blueRim_) cairo_surface_destroy(blueRim_);
+  if (blackRim_) cairo_surface_destroy(blackRim_);
   bluePhoto_ = blue;
   blackPhoto_ = black;
+  blueShadow_ = blueShadow;
+  blackShadow_ = blackShadow;
+  blueRim_ = blueRim;
+  blackRim_ = blackRim;
 }
 
 void Panel::text(cairo_t* cr, const char* s, double x, double y, double size,
@@ -471,61 +483,43 @@ void Panel::drawStage(cairo_t* cr, const PanelState& state) const {
 
 void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
   cairo_surface_t* img = state.program == 0 ? bluePhoto_ : blackPhoto_;
+  cairo_surface_t* shadow =
+      state.program == 0 ? blueShadow_ : blackShadow_;
+  cairo_surface_t* rim = state.program == 0 ? blueRim_ : blackRim_;
   if (!img) {
     return;
   }
   const int iw = cairo_image_surface_get_width(img);
   const int ih = cairo_image_surface_get_height(img);
-  double scale = 0.0;
-  double ox = 0.0;
-  double oy = 0.0;
-  // Fit the whole instrument in the stage; the photographs are framed
-  // differently, so each keeps its own aspect and is centred.
-  scale = 304.0 / ih;
-  ox = (kPanelWidth - iw * scale) * 0.5;
-  oy = 56.0;
 
-  cairo_save(cr);
-  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
-  cairo_clip(cr);
-  cairo_translate(cr, ox, oy);
-  cairo_scale(cr, scale, scale);
-  cairo_set_source_surface(cr, img, 0, 0);
-  cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
-  cairo_paint(cr);
-  cairo_restore(cr);
+  // The DjinnBass-style view keeps the neck large and running across the stage.
+  const double scale = static_cast<double>(kPanelWidth) / iw;
+  const double ox = 0.0;
+  const double oy = 56.0 + (304.0 - ih * scale) * 0.5;
 
   cairo_save(cr);
   cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
   cairo_clip(cr);
 
-  // Tint the wood-floor photograph into the Suite stage.
-  cairo_set_operator(cr, CAIRO_OPERATOR_MULTIPLY);
-  const Rgb tint = state.program == 0 ? Rgb{0.74, 0.84, 1.0}
-                                      : Rgb{0.80, 0.73, 0.66};
-  setRgb(cr, tint);
-  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
-  cairo_fill(cr);
-  cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+  auto blit = [&](cairo_surface_t* s, double dx, double dy) {
+    if (!s) return;
+    cairo_save(cr);
+    cairo_translate(cr, ox + dx, oy + dy);
+    cairo_scale(cr, scale, scale);
+    cairo_set_source_surface(cr, s, 0, 0);
+    cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
+    cairo_paint(cr);
+    cairo_restore(cr);
+  };
 
-  // Dark wash and vignette so the instrument sits in the UI.
-  setRgb(cr, {0.015, 0.025, 0.040}, 0.20);
-  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
-  cairo_fill(cr);
+  blit(shadow, 5.0, 8.0);
+  blit(rim, 0.0, 0.0);
+  blit(img, 0.0, 0.0);
 
-  cairo_pattern_t* vignette = cairo_pattern_create_radial(
-      kPanelWidth * 0.5, 210, 80, kPanelWidth * 0.5, 210, 620);
-  cairo_pattern_add_color_stop_rgba(vignette, 0.0, 0, 0, 0, 0.0);
-  cairo_pattern_add_color_stop_rgba(vignette, 0.62, 0.0, 0.01, 0.02, 0.18);
-  cairo_pattern_add_color_stop_rgba(vignette, 1.0, 0.0, 0.005, 0.012, 0.86);
-  cairo_set_source(cr, vignette);
-  cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
-  cairo_fill(cr);
-  cairo_pattern_destroy(vignette);
-
+  // Let the cut-off lower edge dissolve into the faceplate.
   cairo_pattern_t* fade = cairo_pattern_create_linear(0, 300, 0, 360);
   cairo_pattern_add_color_stop_rgba(fade, 0.0, 0.015, 0.022, 0.032, 0.0);
-  cairo_pattern_add_color_stop_rgba(fade, 1.0, 0.025, 0.032, 0.045, 0.92);
+  cairo_pattern_add_color_stop_rgba(fade, 1.0, 0.025, 0.032, 0.045, 0.95);
   cairo_set_source(cr, fade);
   cairo_rectangle(cr, 0, 300, kPanelWidth, 60);
   cairo_fill(cr);
@@ -558,7 +552,7 @@ void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state, double ox,
   };
 
   const Rgb accent = state.program == 0 ? kBlueHot : kAmber;
-  for (int n = 28; n <= 74; ++n) {
+  for (int n = 16; n <= 64; ++n) {
     const float life = std::max(state.hit[n], state.active[n] ? 0.45f : 0.0f);
     if (life <= 0.01f) {
       continue;
@@ -568,11 +562,11 @@ void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state, double ox,
     if (!noteToFret(n, state.program, &string, &fret)) {
       continue;
     }
-    double g = 0.02;
+    double g = 0.0;
     if (fret > 0) {
       g = (gpos(fret - 1) + gpos(fret)) * 0.5;
     } else if (fret < 0) {
-      g = 0.012;
+      g = -0.045;
     }
     const double px = cal.nutX + (cal.bodyX - cal.nutX) * g;
     // Each string is drawn straight from the nut to the body end in the
@@ -937,7 +931,7 @@ void Panel::drawFretboard(cairo_t* cr, const PanelState& state) const {
 
   // Played notes.
   const Rgb accent = state.program == 0 ? kBlueHot : kAmber;
-  for (int n = 28; n <= 74; ++n) {
+  for (int n = 16; n <= 64; ++n) {
     const float life = std::max(state.hit[n], state.active[n] ? 0.45f : 0.0f);
     if (life <= 0.01f) {
       continue;
@@ -947,12 +941,12 @@ void Panel::drawFretboard(cairo_t* cr, const PanelState& state) const {
     if (!noteToFret(n, state.program, &string, &fret)) {
       continue;
     }
-    double x = kNutX - 10.0;
+    double x = kNutX;
     if (fret > 0) {
       x = (fretPos(fret - 1) + fretPos(fret)) * 0.5;
     }
     if (fret < 0) {
-      x = kNutX - 24.0;
+      x = kNutX + 16.0 + (22 - n) * 8.0;
     }
     const double y = stringY(string, x);
     const double r = 7.0 + 4.0 * life;

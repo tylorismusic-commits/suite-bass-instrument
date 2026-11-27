@@ -129,7 +129,7 @@ int main(int argc, char** argv) {
       event->time.frames = 0;
       event->body.size = 3;
       event->body.type = midiType;
-      const uint8_t data[3] = {0x90, 35, 100};
+      const uint8_t data[3] = {0x90, 23, 100};
       std::memcpy(eventBuffer + sizeof(LV2_Atom_Event), data, 3);
       lv2_atom_sequence_append_event(
           seq, sizeof(midiBuf) - sizeof(LV2_Atom), event);
