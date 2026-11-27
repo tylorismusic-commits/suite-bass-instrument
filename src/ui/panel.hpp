@@ -75,8 +75,7 @@ private:
   void drawBass(cairo_t* cr, const PanelState& state) const;
   void drawFretboard(cairo_t* cr, const PanelState& state) const;
   void drawPhotoStage(cairo_t* cr, const PanelState& state) const;
-  void drawPhotoDots(cairo_t* cr, const PanelState& state, double ox, double oy,
-                     double scale) const;
+  void drawPhotoDots(cairo_t* cr, const PanelState& state) const;
   void drawControls(cairo_t* cr, const Shared& shared, const PanelState& state) const;
   void drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
                   const PanelState& state) const;

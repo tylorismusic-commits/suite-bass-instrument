@@ -12,6 +12,12 @@
   library's one-octave-up SFZ map. Open strings dot at the nut; extended notes
   fan out below the nut.
 - CC0 instrument photos cut out with a thin blurred rim and soft shadow.
+- Both basses are aligned by the nut and fretboard so switching programs does
+  not move or rescale the neck; the full headstock and tuning pegs remain
+  visible.
+- Standard 5-string MIDI tuning is transposed internally into the library's
+  one-octave-up SFZ map; open strings dot at the nut and the extended range
+  fans out below it.
 - Articulation keyswitches for the black bass (pluck, ghost, staccato, behind
   the bridge, behind-the-bridge open).
 - Controls for swell, filter cutoff/resonance, vibrato depth, tremolo, unison,

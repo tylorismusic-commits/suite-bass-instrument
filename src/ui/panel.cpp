@@ -90,6 +90,38 @@ double fretBottom(double x) {
   return kFretBotBody + (kFretBotNut - kFretBotBody) * t;
 }
 
+// Both photographs are aligned by their fretboard: the body end maps to the
+// same point, the nut maps to the same point, and the neck is made horizontal.
+struct PhotoView {
+  double bodyX, bodyY;
+  double scale, angle, tx, ty;
+};
+
+PhotoView photoView(int program) {
+  PhotoView v{};
+  double nutX = 0.0;
+  double nutY = 0.0;
+  if (program == 0) {
+    v.bodyX = 493.0;
+    v.bodyY = 300.0;
+    nutX = 1281.0;
+    nutY = 284.0;
+  } else {
+    v.bodyX = 641.0;
+    v.bodyY = 314.5;
+    nutX = 1302.0;
+    nutY = 310.0;
+  }
+  const double dx = nutX - v.bodyX;
+  const double dy = nutY - v.bodyY;
+  const double targetLength = 500.0;
+  v.scale = targetLength / std::hypot(dx, dy);
+  v.angle = -std::atan2(dy, dx);
+  v.tx = 300.0;
+  v.ty = 230.0;
+  return v;
+}
+
 // String 0 is the low B at the bottom, string 4 the high G at the top.
 double stringY(int string, double x) {
   if (string < 0 || string > 4) {
@@ -489,34 +521,33 @@ void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
   if (!img) {
     return;
   }
-  const int iw = cairo_image_surface_get_width(img);
-  const int ih = cairo_image_surface_get_height(img);
-
-  // The DjinnBass-style view keeps the neck large and running across the stage.
-  const double scale = static_cast<double>(kPanelWidth) / iw;
-  const double ox = 0.0;
-  const double oy = 56.0 + (304.0 - ih * scale) * 0.5;
+  const PhotoView v = photoView(state.program);
 
   cairo_save(cr);
   cairo_rectangle(cr, 0, 56, kPanelWidth, 304);
   cairo_clip(cr);
 
+  auto applyView = [&]() {
+    cairo_translate(cr, v.tx, v.ty);
+    cairo_rotate(cr, v.angle);
+    cairo_scale(cr, v.scale, v.scale);
+    cairo_translate(cr, -v.bodyX, -v.bodyY);
+  };
   auto blit = [&](cairo_surface_t* s, double dx, double dy) {
     if (!s) return;
     cairo_save(cr);
-    cairo_translate(cr, ox + dx, oy + dy);
-    cairo_scale(cr, scale, scale);
+    cairo_translate(cr, dx, dy);
+    applyView();
     cairo_set_source_surface(cr, s, 0, 0);
     cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST);
     cairo_paint(cr);
     cairo_restore(cr);
   };
 
-  blit(shadow, 5.0, 8.0);
+  blit(shadow, 6.0, 8.0);
   blit(rim, 0.0, 0.0);
   blit(img, 0.0, 0.0);
 
-  // Let the cut-off lower edge dissolve into the faceplate.
   cairo_pattern_t* fade = cairo_pattern_create_linear(0, 300, 0, 360);
   cairo_pattern_add_color_stop_rgba(fade, 0.0, 0.015, 0.022, 0.032, 0.0);
   cairo_pattern_add_color_stop_rgba(fade, 1.0, 0.025, 0.032, 0.045, 0.95);
@@ -526,11 +557,10 @@ void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
   cairo_pattern_destroy(fade);
   cairo_restore(cr);
 
-  drawPhotoDots(cr, state, ox, oy, scale);
+  drawPhotoDots(cr, state);
 }
 
-void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state, double ox,
-                          double oy, double scale) const {
+void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state) const {
   struct PhotoCal {
     double nutX, nutTop, nutBot, bodyX, bodyTop, bodyBot;
     int frets;
@@ -539,6 +569,9 @@ void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state, double ox,
   static const PhotoCal blue{1281.0, 257.0, 311.0, 493.0, 268.0, 332.0, 20};
   static const PhotoCal black{1302.0, 281.0, 339.0, 641.0, 275.0, 354.0, 21};
   const PhotoCal& cal = state.program == 0 ? blue : black;
+  const PhotoView view = photoView(state.program);
+  const double ca = std::cos(view.angle);
+  const double sa = std::sin(view.angle);
   static const double blueBodyY[5] = {292.0, 312.0, 332.0, 352.0, 372.0};
   static const double blueNutY[5] = {265.0, 279.0, 293.0, 307.0, 321.0};
   static const double blackBodyY[5] = {281.0, 297.0, 314.0, 331.0, 348.0};
@@ -572,8 +605,12 @@ void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state, double ox,
     // Each string is drawn straight from the nut to the body end in the
     // photograph; interpolate its own row instead of assuming equal spacing.
     const double py = nutY[string] + (bodyY[string] - nutY[string]) * g;
-    const double x = ox + px * scale;
-    const double y = oy + py * scale;
+    const double dx = px - view.bodyX;
+    const double dy = py - view.bodyY;
+    const double x =
+        view.tx + view.scale * (ca * dx - sa * dy);
+    const double y =
+        view.ty + view.scale * (sa * dx + ca * dy);
     const double base = state.program == 0 ? 4.2 : 3.4;
     const double grow = state.program == 0 ? 2.0 : 1.6;
     const double r = base + grow * life;
