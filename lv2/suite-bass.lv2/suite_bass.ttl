@@ -21,7 +21,7 @@
     doap:maintainer [ foaf:name "tylor" ; foaf:homepage <https://github.com/tylorismusic-commits/suite-bass-instrument> ] ;
     doap:homepage <https://github.com/tylorismusic-commits/suite-bass-instrument> ;
     lv2:majorVersion 0 ;
-    lv2:minorVersion 1 ;
+    lv2:minorVersion 2 ;
     lv2:microVersion 0 ;
     lv2:binary <suite_bass.so> ;
     lv2:requiredFeature urid:map ;
@@ -310,8 +310,40 @@
         pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#output> ;
     ] ,
     [
-        a lv2:OutputPort , lv2:ControlPort ;
+        a lv2:InputPort , lv2:ControlPort ;
         lv2:index 27 ;
+        lv2:symbol "legato" ;
+        lv2:name "Legato" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 3 ;
+        lv2:integer true ;
+        lv2:scalePoint
+            [ rdf:value 0 ; rdfs:label "Off" ] ,
+            [ rdf:value 1 ; rdfs:label "Slide" ] ,
+            [ rdf:value 2 ; rdfs:label "Hammer/Pull" ] ,
+            [ rdf:value 3 ; rdfs:label "Auto" ] ;
+        pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#performance> ;
+    ] ,
+    [
+        a lv2:InputPort , lv2:ControlPort ;
+        lv2:index 28 ;
+        lv2:symbol "alt_pick" ;
+        lv2:name "Alt Pick" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 3 ;
+        lv2:integer true ;
+        lv2:scalePoint
+            [ rdf:value 0 ; rdfs:label "Off" ] ,
+            [ rdf:value 1 ; rdfs:label "1/8" ] ,
+            [ rdf:value 2 ; rdfs:label "1/16" ] ,
+            [ rdf:value 3 ; rdfs:label "1/32" ] ;
+        pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#performance> ;
+    ] ,
+    [
+        a lv2:OutputPort , lv2:ControlPort ;
+        lv2:index 29 ;
         lv2:symbol "out_peak_l" ;
         lv2:name "Output Peak Left" ;
         lv2:default 0 ;
@@ -321,7 +353,7 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 28 ;
+        lv2:index 30 ;
         lv2:symbol "out_peak_r" ;
         lv2:name "Output Peak Right" ;
         lv2:default 0 ;
@@ -331,7 +363,7 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 29 ;
+        lv2:index 31 ;
         lv2:symbol "library_state" ;
         lv2:name "Library State" ;
         lv2:default 0 ;
@@ -342,7 +374,7 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 30 ;
+        lv2:index 32 ;
         lv2:symbol "loaded_program" ;
         lv2:name "Loaded Program" ;
         lv2:default -1 ;
@@ -353,7 +385,7 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 31 ;
+        lv2:index 33 ;
         lv2:symbol "note_last" ;
         lv2:name "Last Note" ;
         lv2:default -1 ;
@@ -364,7 +396,7 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 32 ;
+        lv2:index 34 ;
         lv2:symbol "note_velocity" ;
         lv2:name "Note Velocity" ;
         lv2:default 0 ;
@@ -374,7 +406,7 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 33 ;
+        lv2:index 35 ;
         lv2:symbol "note_trigger" ;
         lv2:name "Note Trigger" ;
         lv2:default 0 ;
@@ -384,7 +416,7 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 34 ;
+        lv2:index 36 ;
         lv2:symbol "note_gate" ;
         lv2:name "Note Gate" ;
         lv2:default 0 ;
@@ -396,12 +428,61 @@
     ] ,
     [
         a lv2:OutputPort , lv2:ControlPort ;
-        lv2:index 35 ;
+        lv2:index 37 ;
         lv2:symbol "out_level" ;
         lv2:name "Output Level" ;
         lv2:default 0 ;
         lv2:minimum 0 ;
         lv2:maximum 1 ;
+        pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#status> ;
+    ] ,
+    [
+        a lv2:InputPort , lv2:ControlPort ;
+        lv2:index 38 ;
+        lv2:symbol "ui_note" ;
+        lv2:name "UI Note" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 127 ;
+        lv2:integer true ;
+        pprops:notOnGUI true ;
+        pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#status> ;
+    ] ,
+    [
+        a lv2:InputPort , lv2:ControlPort ;
+        lv2:index 39 ;
+        lv2:symbol "ui_gate" ;
+        lv2:name "UI Gate" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 1 ;
+        lv2:integer true ;
+        lv2:toggled true ;
+        pprops:notOnGUI true ;
+        pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#status> ;
+    ] ,
+    [
+        a lv2:OutputPort , lv2:ControlPort ;
+        lv2:index 40 ;
+        lv2:symbol "ui_artic" ;
+        lv2:name "UI Articulation" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 4 ;
+        lv2:integer true ;
+        pprops:notOnGUI true ;
+        pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#status> ;
+    ] ,
+    [
+        a lv2:OutputPort , lv2:ControlPort ;
+        lv2:index 41 ;
+        lv2:symbol "ui_legato" ;
+        lv2:name "UI Legato" ;
+        lv2:default 0 ;
+        lv2:minimum 0 ;
+        lv2:maximum 3 ;
+        lv2:integer true ;
+        pprops:notOnGUI true ;
         pg:group <https://github.com/tylorismusic-commits/suite-bass-instrument#status> ;
     ] .
 

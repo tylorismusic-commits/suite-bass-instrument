@@ -38,7 +38,8 @@ std::string groupUri(const char* module) {
 std::string portBlock(int index, const char* symbol, const char* name,
                       double minimum, double maximum, double def, bool stepped,
                       bool toggled, const suite::Labels& labels,
-                      const char* unit, const char* group, bool output) {
+                      const char* unit, const char* group, bool output,
+                      bool notOnGui = false) {
   std::ostringstream out;
   out << "    [\n";
   out << "        a lv2:" << (output ? "OutputPort" : "InputPort")
@@ -60,6 +61,7 @@ std::string portBlock(int index, const char* symbol, const char* name,
     }
   }
   if (unit) out << "        units:unit units:" << unit << " ;\n";
+  if (notOnGui) out << "        pprops:notOnGUI true ;\n";
   out << "        pg:group <" << group << "> ;\n";
   out << "    ]";
   return out.str();
@@ -157,6 +159,19 @@ std::string buildPluginTtl() {
                               m.def, m.integer, m.toggled, {}, nullptr,
                               groupUri(m.group).c_str(), true));
   }
+  // Hidden control ports used by the custom UI to audition fretboard clicks.
+  ports.push_back(portBlock(index++, "ui_note", "UI Note", 0.0, 127.0, 0.0,
+                            true, false, {}, nullptr,
+                            groupUri("Status").c_str(), false, true));
+  ports.push_back(portBlock(index++, "ui_gate", "UI Gate", 0.0, 1.0, 0.0,
+                            true, true, {}, nullptr,
+                            groupUri("Status").c_str(), false, true));
+  ports.push_back(portBlock(index++, "ui_artic", "UI Articulation", 0.0, 4.0,
+                            0.0, true, false, {}, nullptr,
+                            groupUri("Status").c_str(), true, true));
+  ports.push_back(portBlock(index++, "ui_legato", "UI Legato", 0.0, 3.0,
+                            0.0, true, false, {}, nullptr,
+                            groupUri("Status").c_str(), true, true));
   for (size_t i = 0; i < ports.size(); ++i) {
     out << ports[i] << (i + 1 == ports.size() ? " .\n" : " ,\n");
   }
@@ -209,7 +224,8 @@ std::string buildManifestTtl() {
   }
   for (const char* s : {"out_peak_l", "out_peak_r", "library_state",
                         "loaded_program", "note_last", "note_velocity",
-                        "note_trigger", "note_gate", "out_level"}) {
+                        "note_trigger", "note_gate", "out_level", "ui_artic",
+                        "ui_legato"}) {
     notify(s);
   }
   out << " ;\n    rdfs:seeAlso <suite_bass.ttl> .\n";

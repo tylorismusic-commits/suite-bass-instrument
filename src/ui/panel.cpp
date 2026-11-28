@@ -3,6 +3,9 @@
 
 #include "ui/panel.hpp"
 
+#include "keyswitch.hpp"
+#include "version.hpp"
+
 #include <cairo-ft.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -23,6 +26,100 @@ struct Rgb {
   double r, g, b;
 };
 
+// Keyswitch help card geometry (panel coordinates).
+constexpr double kKsCardX = 170.0;
+constexpr double kKsCardY = 82.0;
+constexpr double kKsCardW = 700.0;
+constexpr double kKsCardH = 416.0;
+constexpr double kKsCloseX = 780.0;
+constexpr double kKsCloseY = 452.0;
+constexpr double kKsCloseW = 70.0;
+constexpr double kKsCloseH = 28.0;
+
+// Header preset strip geometry.
+constexpr double kPresetPrevX = 330.0;
+constexpr double kPresetPrevY = 22.0;
+constexpr double kPresetPrevW = 24.0;
+constexpr double kPresetPrevH = 24.0;
+constexpr double kPresetNextX = 606.0;
+constexpr double kPresetNextY = 22.0;
+constexpr double kPresetNextW = 24.0;
+constexpr double kPresetNextH = 24.0;
+constexpr double kPresetBrowseX = 646.0;
+constexpr double kPresetBrowseY = 22.0;
+constexpr double kPresetBrowseW = 84.0;
+constexpr double kPresetBrowseH = 24.0;
+constexpr double kPresetNameX = 360.0;
+constexpr double kPresetNameY = 22.0;
+constexpr double kPresetNameW = 240.0;
+constexpr double kPresetNameH = 24.0;
+constexpr double kLegatoX = 740.0;
+constexpr double kLegatoY = 22.0;
+constexpr double kLegatoW = 100.0;
+constexpr double kLegatoH = 24.0;
+constexpr double kAltPickX = 850.0;
+constexpr double kAltPickY = 22.0;
+constexpr double kAltPickW = 100.0;
+constexpr double kAltPickH = 24.0;
+
+// Preset browser card geometry.
+constexpr double kPresetCardX = 180.0;
+constexpr double kPresetCardY = 70.0;
+constexpr double kPresetCardW = 680.0;
+constexpr double kPresetCardH = 430.0;
+constexpr double kPresetCloseX = 780.0;
+constexpr double kPresetCloseY = 450.0;
+constexpr double kPresetCloseW = 60.0;
+constexpr double kPresetCloseH = 28.0;
+
+struct Preset {
+  const char* name;
+  const char* description;
+  int program;
+  int warm;
+  int mono;
+  int artic;
+  double swell;
+  double cutoff;
+  double resonance;
+  double vibDepth;
+  double vibSpeed;
+  double tremolo;
+  double unison;
+  double width;
+  double output;
+};
+
+constexpr int kPresetCount = 6;
+constexpr Preset kPresets[kPresetCount] = {
+    {"BLUE MONO", "Tight mono, picked bridge", 0, 0, 1, 0,
+     0.00, 0.92, 0.10, 0.00, 0.50, 0.00, 0.00, 0.50, 0.72},
+    {"BLUE MONO WARM", "Mono, warm pickup", 0, 1, 1, 0,
+     0.05, 0.80, 0.18, 0.00, 0.50, 0.00, 0.00, 0.50, 0.70},
+    {"BLUE PICK SPACE", "Wide unison pick", 0, 0, 0, 0,
+     0.18, 0.72, 0.30, 0.22, 0.38, 0.08, 0.35, 0.82, 0.68},
+    {"BLACK MONO", "Fingerstyle mono", 1, 0, 1, 0,
+     0.00, 0.92, 0.12, 0.00, 0.50, 0.00, 0.00, 0.50, 0.72},
+    {"BLACK MONO WARM", "Mono, warm neck", 1, 1, 1, 0,
+     0.05, 0.78, 0.22, 0.00, 0.50, 0.00, 0.00, 0.50, 0.70},
+    {"BLACK GHOST SPACE", "Ghosted, wide and tremolo", 1, 0, 0, 1,
+     0.15, 0.68, 0.35, 0.18, 0.32, 0.12, 0.40, 0.85, 0.66},
+};
+
+struct RowRect {
+  double x, y, w, h;
+};
+
+RowRect presetRowRect(int index) {
+  const int col = index / 3;
+  const int row = index % 3;
+  return {col == 0 ? 210.0 : 550.0, 188.0 + row * 60.0, 300.0, 54.0};
+}
+
+bool inRect(double x, double y, double rx, double ry, double rw, double rh) {
+  return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
+}
+
 const Rgb kText{0.86, 0.90, 0.94};
 const Rgb kDim{0.47, 0.53, 0.60};
 const Rgb kFaint{0.26, 0.30, 0.35};
@@ -30,8 +127,8 @@ const Rgb kBlue{0.42, 0.68, 0.92};
 const Rgb kBlueHot{0.55, 0.82, 1.0};
 const Rgb kAmber{0.95, 0.67, 0.30};
 const Rgb kMint{0.35, 0.88, 0.66};
-const Rgb kPanel{0.075, 0.090, 0.112};
-const Rgb kPanelHi{0.11, 0.13, 0.16};
+const Rgb kPanel{0.017, 0.020, 0.026};
+const Rgb kPanelHi{0.034, 0.039, 0.049};
 
 constexpr double kBodyX = 42.0;
 constexpr double kBodyY = 74.0;
@@ -99,27 +196,44 @@ struct PhotoView {
 
 PhotoView photoView(int program) {
   PhotoView v{};
-  double bodyX = 0.0;
-  double bodyY = 0.0;
-  if (program == 0) {
-    bodyX = 493.0;
-    bodyY = 300.0;
-    v.nutX = 1281.0;
-    v.nutY = 284.0;
-  } else {
-    bodyX = 641.0;
-    bodyY = 314.5;
-    v.nutX = 1302.0;
-    v.nutY = 310.0;
-  }
-  // Zoom into the fretboard like the reference instrument GUIs. The nut sits
-  // near the right edge, the complete headstock is cropped away, and both
-  // basses share the same nut position, scale and horizontal neck angle.
-  v.scale = 0.78;
-  v.angle = -std::atan2(v.nutY - bodyY, v.nutX - bodyX);
-  v.tx = 950.0;
+  // The two illustrations are pinned to the same nut target, scale and neck
+  // angle. Only their source-image nut coordinates differ.
+  v.nutX = program == 0 ? 1124.0 : 1196.0;
+  v.nutY = program == 0 ? 358.2 : 354.2;
+  v.scale = 0.95;
+  v.angle = 0.0195;
+  v.tx = 975.0;
   v.ty = 225.0;
   return v;
+}
+
+struct PhotoCal {
+  double nutX;   // centre of the nut, in source-image pixels
+  double bodyX;  // centre of the last fret wire
+  int frets;
+  double strNutX;   // endpoints of the straight string lines
+  double strBodyX;
+  double nutY[5];   // indexed low B (top row) -> G (bottom row)
+  double bodyY[5];
+  double wire[22];  // [0] = nut, [frets] = last fret wire
+};
+
+const PhotoCal& photoCal(int program) {
+  static const PhotoCal blue{
+      1124.0, 491.0, 20, 1124.0, 491.0,
+      {336.2, 348.1, 358.4, 368.0, 380.4},
+      {334.9, 351.4, 368.1, 384.8, 402.4},
+      {1124.0, 1072.0, 1019.0, 974.0, 934.0, 892.0, 852.0, 816.0,
+       785.0, 751.0, 720.0, 691.0, 665.0, 638.0, 614.0, 592.0, 567.0,
+       546.0, 528.0, 509.0, 491.0}};
+  static const PhotoCal black{
+      1196.0, 562.0, 21, 1196.0, 562.0,
+      {334.6, 343.3, 353.1, 363.0, 377.0},
+      {333.9, 351.3, 369.0, 386.1, 403.4},
+      {1196.0, 1152.0, 1106.0, 1062.0, 1019.0, 979.0, 942.0, 905.0,
+       871.0, 838.0, 808.0, 779.0, 751.0, 725.0, 701.0, 678.0, 656.0,
+       635.0, 616.0, 597.0, 579.0, 562.0}};
+  return program == 0 ? blue : black;
 }
 
 // String 0 is the low B at the bottom, string 4 the high G at the top.
@@ -197,8 +311,14 @@ Panel::~Panel() {
   if (font_) {
     cairo_font_face_destroy(font_);
   }
+  if (rasaFont_) {
+    cairo_font_face_destroy(rasaFont_);
+  }
   if (ftFace_) {
     FT_Done_Face(static_cast<FT_Face>(ftFace_));
+  }
+  if (rasaFtFace_) {
+    FT_Done_Face(static_cast<FT_Face>(rasaFtFace_));
   }
   if (ft_) {
     FT_Done_FreeType(static_cast<FT_Library>(ft_));
@@ -219,29 +339,43 @@ Panel::~Panel() {
 }
 
 void Panel::loadFont(const std::string& dir) {
-  const std::string path = dir + "/Jost-ExtraBold.ttf";
   FT_Library lib = nullptr;
   if (FT_Init_FreeType(&lib) != 0) {
     return;
   }
   FT_Face face = nullptr;
-  if (FT_New_Face(lib, path.c_str(), 0, &face) != 0) {
+  if (FT_New_Face(lib, (dir + "/Jost-ExtraBold.ttf").c_str(), 0, &face) !=
+      0) {
     FT_Done_FreeType(lib);
     return;
   }
+  FT_Face rasa = nullptr;
+  if (FT_New_Face(lib, (dir + "/Rasa-Bold.ttf").c_str(), 0, &rasa) != 0) {
+    rasa = nullptr;
+  }
   cairo_font_face_t* cf = cairo_ft_font_face_create_for_ft_face(face, 0);
+  cairo_font_face_t* rf =
+      rasa ? cairo_ft_font_face_create_for_ft_face(rasa, 0) : nullptr;
   if (font_) {
     cairo_font_face_destroy(font_);
   }
+  if (rasaFont_) {
+    cairo_font_face_destroy(rasaFont_);
+  }
   if (ftFace_) {
     FT_Done_Face(static_cast<FT_Face>(ftFace_));
+  }
+  if (rasaFtFace_) {
+    FT_Done_Face(static_cast<FT_Face>(rasaFtFace_));
   }
   if (ft_) {
     FT_Done_FreeType(static_cast<FT_Library>(ft_));
   }
   ft_ = lib;
   ftFace_ = face;
+  rasaFtFace_ = rasa;
   font_ = cf;
+  rasaFont_ = rf;
 }
 
 namespace {
@@ -306,6 +440,32 @@ void Panel::text(cairo_t* cr, const std::string& s, double x, double y,
   text(cr, s.c_str(), x, y, size, align, r, g, b);
 }
 
+void Panel::textRasa(cairo_t* cr, const char* s, double x, double y,
+                     double size, int align, double r, double g,
+                     double b) const {
+  cairo_set_font_face(cr, rasaFont_ ? rasaFont_ : font_);
+  cairo_set_font_size(cr, size);
+  cairo_text_extents_t ext;
+  cairo_text_extents(cr, s, &ext);
+  double tx = x;
+  if (align == 1) {
+    tx -= ext.width * 0.5 + ext.x_bearing;
+  } else if (align == 2) {
+    tx -= ext.width + ext.x_bearing;
+  }
+  cairo_matrix_t m;
+  cairo_get_matrix(cr, &m);
+  if (m.xx != 0.0 && m.yy != 0.0) {
+    const double devX = std::round(m.xx * tx + m.x0);
+    const double devY = std::round(m.yy * y + m.y0);
+    tx = (devX - m.x0) / m.xx;
+    y = (devY - m.y0) / m.yy;
+  }
+  cairo_set_source_rgb(cr, r, g, b);
+  cairo_move_to(cr, tx, y);
+  cairo_show_text(cr, s);
+}
+
 std::string Panel::valueText(uint32_t param, const Shared& shared) const {
   const double v = shared.get(param);
   char buf[48];
@@ -335,6 +495,8 @@ void Panel::tick(const Shared& shared, PanelState& state) {
   state.program = std::clamp(static_cast<int>(shared.get(P_PROGRAM) + 0.5), 0, 1);
   state.warm = shared.get(P_WARM) > 0.5;
   state.artic = std::clamp(static_cast<int>(shared.get(P_ARTIC) + 0.5), 0, 4);
+  state.legato = std::clamp(static_cast<int>(shared.get(P_LEGATO) + 0.5), 0, 3);
+  state.altPick = std::clamp(static_cast<int>(shared.get(P_ALT_PICK) + 0.5), 0, 3);
   state.mono = shared.get(P_MONO) > 0.5;
   state.lowStr = shared.get(P_LOW_STR) > 0.5;
   state.libraryState = shared.libraryState.load(std::memory_order_relaxed);
@@ -350,14 +512,24 @@ void Panel::tick(const Shared& shared, PanelState& state) {
     const uint32_t trig = shared.triggerCount(n);
     if (trig != state.seen[n]) {
       state.seen[n] = trig;
+      // A new note should visually clear old, already-released notes almost
+      // immediately so a fast phrase does not leave a cloud of dots behind.
+      for (int m = 0; m < 128; ++m) {
+        if (m != n && !state.active[m]) {
+          state.hit[m] *= 0.35f;
+        }
+      }
       state.hit[n] = 1.0f;
       state.hitVel[n] = shared.noteVelocity(n) / 127.0f;
       state.lastNote = n;
       state.lastNoteLife = 1.0f;
     } else if (on) {
-      state.hit[n] = std::max(state.hit[n], 0.42f);
+      // Let the initial flash decay back to the held-note level. A retrigger
+      // resets it to 1.0, giving repeated notes a visible pulse.
+      state.hit[n] = std::max(0.45f, state.hit[n] - 0.12f);
     } else {
-      state.hit[n] = std::max(0.0f, state.hit[n] - 0.045f);
+      // Released notes fade quickly.
+      state.hit[n] = std::max(0.0f, state.hit[n] - 0.30f);
     }
   }
 }
@@ -373,6 +545,7 @@ void Panel::draw(cairo_t* cr, const Shared& shared, const PanelState& state) {
 
   cairo_set_source_rgb(cr, 0.035, 0.045, 0.060);
   cairo_paint(cr);
+  accentProgram_ = state.program;
 
   drawHeader(cr, shared, state);
   drawStage(cr, state);
@@ -386,12 +559,44 @@ void Panel::draw(cairo_t* cr, const Shared& shared, const PanelState& state) {
     drawValueBubble(cr, static_cast<uint32_t>(dragParam_),
                     shared.get(static_cast<uint32_t>(dragParam_)));
   }
+  if (state.keyswitchHelp) {
+    drawKeyswitchHelp(cr, state);
+  } else if (state.presetOpen) {
+    drawPresetBrowser(cr, state);
+  }
+}
+
+void Panel::applyPreset(Shared& shared, PanelState& state, int index) const {
+  if (index < 0 || index >= kPresetCount) {
+    return;
+  }
+  for (uint32_t p = 0; p < P_COUNT; ++p) {
+    shared.set(p, kParamSpecs[p].def);
+  }
+  const Preset& pr = kPresets[index];
+  shared.set(P_PROGRAM, pr.program);
+  shared.set(P_WARM, pr.warm);
+  shared.set(P_MONO, pr.mono);
+  shared.set(P_ARTIC, pr.artic);
+  shared.set(P_SWELL, pr.swell);
+  shared.set(P_CUTOFF, pr.cutoff);
+  shared.set(P_RESONANCE, pr.resonance);
+  shared.set(P_VIB_DEPTH, pr.vibDepth);
+  shared.set(P_VIB_SPEED, pr.vibSpeed);
+  shared.set(P_TREMOLO, pr.tremolo);
+  shared.set(P_UNISON, pr.unison);
+  shared.set(P_WIDTH, pr.width);
+  shared.set(P_OUTPUT, pr.output);
+  state.preset = index;
+  state.presetEdited = false;
+  state.presetOpen = false;
+  state.keyswitchHelp = false;
 }
 
 void Panel::drawHeader(cairo_t* cr, const Shared&, const PanelState& state) const {
   cairo_pattern_t* bar = cairo_pattern_create_linear(0, 0, 0, 56);
-  cairo_pattern_add_color_stop_rgb(bar, 0.0, 0.085, 0.10, 0.125);
-  cairo_pattern_add_color_stop_rgb(bar, 1.0, 0.045, 0.055, 0.070);
+  cairo_pattern_add_color_stop_rgb(bar, 0.0, 0.040, 0.045, 0.056);
+  cairo_pattern_add_color_stop_rgb(bar, 1.0, 0.015, 0.018, 0.024);
   cairo_rectangle(cr, 0, 0, kPanelWidth, 56);
   cairo_set_source(cr, bar);
   cairo_fill(cr);
@@ -408,8 +613,64 @@ void Panel::drawHeader(cairo_t* cr, const Shared&, const PanelState& state) cons
 
   const Rgb accent = state.program == 0 ? kBlueHot : kAmber;
   setRgb(cr, accent, 0.85);
-  roundRect(cr, 26, 12, 3, 30, 1.5);
+  roundRect(cr, 18, 12, 3, 30, 1.5);
   cairo_fill(cr);
+
+  // Preset browser strip.
+  {
+    const bool valid = state.preset >= 0 && state.preset < kPresetCount;
+    const int presetProgram =
+        valid ? kPresets[state.preset].program : state.program;
+    const Rgb pAccent = presetProgram == 0 ? kBlueHot : kAmber;
+    text(cr, "PRESET", 300, 20, 6.5, 0, kDim.r, kDim.g, kDim.b);
+    auto headerButton = [&](double x, double y, double w, double h,
+                            const char* label, double size) {
+      roundRect(cr, x, y, w, h, 4);
+      cairo_pattern_t* pat = cairo_pattern_create_linear(0, y, 0, y + h);
+      cairo_pattern_add_color_stop_rgb(pat, 0.0, 0.105, 0.100, 0.092);
+      cairo_pattern_add_color_stop_rgb(pat, 1.0, 0.052, 0.050, 0.048);
+      cairo_set_source(cr, pat);
+      cairo_fill(cr);
+      cairo_pattern_destroy(pat);
+      setRgb(cr, pAccent, 0.34);
+      cairo_set_line_width(cr, 1.0);
+      roundRect(cr, x + 0.5, y + 0.5, w - 1, h - 1, 4);
+      cairo_stroke(cr);
+      text(cr, label, x + w * 0.5, y + h * 0.5 + (size > 9 ? 4.5 : 3.0),
+           size, 1, kText.r, kText.g, kText.b);
+    };
+    headerButton(kPresetPrevX, kPresetPrevY, kPresetPrevW, kPresetPrevH, "<",
+                 13.0);
+    headerButton(kPresetNextX, kPresetNextY, kPresetNextW, kPresetNextH, ">",
+                 13.0);
+    roundRect(cr, kPresetNameX, kPresetNameY, kPresetNameW, kPresetNameH,
+              4);
+    setRgb(cr, {0.045, 0.048, 0.055}, 1.0);
+    cairo_fill(cr);
+    setRgb(cr, pAccent, 0.38);
+    cairo_set_line_width(cr, 1.0);
+    roundRect(cr, kPresetNameX + 0.5, kPresetNameY + 0.5,
+              kPresetNameW - 1, kPresetNameH - 1, 4);
+    cairo_stroke(cr);
+    std::string presetName =
+        valid ? kPresets[state.preset].name : std::string("INIT");
+    if (valid && state.presetEdited) {
+      presetName += " *";
+    }
+    text(cr, presetName, 480, 38.5, 10.0, 1,
+         valid ? kText.r : kDim.r, valid ? kText.g : kDim.g,
+         valid ? kText.b : kDim.b);
+    headerButton(kPresetBrowseX, kPresetBrowseY, kPresetBrowseW,
+                 kPresetBrowseH, "PRESETS", 7.6);
+    static const char* const kLegatoNames[4] = {
+        "LEGATO OFF", "LEGATO SLIDE", "LEGATO HAMMER", "LEGATO AUTO"};
+    headerButton(kLegatoX, kLegatoY, kLegatoW, kLegatoH,
+                 kLegatoNames[std::clamp(state.legato, 0, 3)], 7.6);
+    static const char* const kAltNames[4] = {
+        "ALT PICK OFF", "ALT PICK 1/8", "ALT PICK 1/16", "ALT PICK 1/32"};
+    headerButton(kAltPickX, kAltPickY, kAltPickW, kAltPickH,
+                 kAltNames[std::clamp(state.altPick, 0, 3)], 7.6);
+  }
 
   // A tiny input/activity lamp.
   const float peak = std::min(1.0f, state.outPeak * 1.6f);
@@ -462,14 +723,26 @@ void Panel::drawStage(cairo_t* cr, const PanelState& state) const {
     drawFretboard(cr, state);
   }
 
-  // Program badge.
+  // Program badge. A soft dark wash keeps the label legible over light
+  // finishes without hiding the instrument artwork.
+  {
+    cairo_pattern_t* wash = cairo_pattern_create_linear(0, 0, 240, 0);
+    cairo_pattern_add_color_stop_rgba(wash, 0.0, 0.01, 0.02, 0.03, 0.62);
+    cairo_pattern_add_color_stop_rgba(wash, 0.65, 0.01, 0.02, 0.03, 0.22);
+    cairo_pattern_add_color_stop_rgba(wash, 1.0, 0.01, 0.02, 0.03, 0.0);
+    cairo_set_source(cr, wash);
+    cairo_rectangle(cr, 0, 68, 240, 46);
+    cairo_fill(cr);
+    cairo_pattern_destroy(wash);
+  }
   const char* bass = state.program == 0 ? "BLUE BASS" : "BLACK BASS";
   const char* style = state.program == 0 ? "PICK · BRIDGE PICKUP"
                                          : "FINGER · NECK PICKUP";
   setRgb(cr, state.program == 0 ? kBlueHot : kAmber, 0.9);
-  text(cr, bass, 26, 86, 11.0, 0, state.program == 0 ? kBlueHot.r : kAmber.r,
-       state.program == 0 ? kBlueHot.g : kAmber.g,
-       state.program == 0 ? kBlueHot.b : kAmber.b);
+  textRasa(cr, bass, 26, 86, 12.5, 0,
+           state.program == 0 ? kBlueHot.r : kAmber.r,
+           state.program == 0 ? kBlueHot.g : kAmber.g,
+           state.program == 0 ? kBlueHot.b : kAmber.b);
   text(cr, style, 26, 98, 7.2, 0, kDim.r, kDim.g, kDim.b);
 
   // Live note readout.
@@ -560,30 +833,41 @@ void Panel::drawPhotoStage(cairo_t* cr, const PanelState& state) const {
   drawPhotoDots(cr, state);
 }
 
-void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state) const {
-  struct PhotoCal {
-    double nutX, nutTop, nutBot, bodyX, bodyTop, bodyBot;
-    int frets;
-  };
-  // Calibration in the 1600-pixel-wide source images.
-  static const PhotoCal blue{1281.0, 257.0, 311.0, 493.0, 268.0, 332.0, 20};
-  static const PhotoCal black{1302.0, 281.0, 339.0, 641.0, 275.0, 354.0, 21};
-  const PhotoCal& cal = state.program == 0 ? blue : black;
+bool Panel::photoDotCenter(const PanelState& state, int note, double* x,
+                           double* y) const {
+  int string = -1;
+  int fret = -1;
+  if (!noteToFret(note, state.program, &string, &fret)) {
+    return false;
+  }
+  const PhotoCal& cal = photoCal(state.program);
   const PhotoView view = photoView(state.program);
+  double px = 0.0;
+  if (fret > 0) {
+    // Sit exactly in the middle of the measured fret wire pair.
+    px = (cal.wire[fret - 1] + cal.wire[fret]) * 0.5;
+  } else if (fret <= 0) {
+    // Open strings (fret 0) and the blue bass's extended low notes dot on
+    // the nut itself.
+    px = cal.nutX;
+  } else {
+    return false;
+  }
+  // Each string is a straight line in the source illustration; interpolate
+  // its own measured row instead of assuming equal spacing.
+  const double t = (px - cal.strNutX) / (cal.strBodyX - cal.strNutX);
+  const double py =
+      cal.nutY[string] + (cal.bodyY[string] - cal.nutY[string]) * t;
+  const double dx = px - view.nutX;
+  const double dy = py - view.nutY;
   const double ca = std::cos(view.angle);
   const double sa = std::sin(view.angle);
-  static const double blueBodyY[5] = {292.0, 312.0, 332.0, 352.0, 372.0};
-  static const double blueNutY[5] = {265.0, 279.0, 293.0, 307.0, 321.0};
-  static const double blackBodyY[5] = {281.0, 297.0, 314.0, 331.0, 348.0};
-  static const double blackNutY[5] = {285.0, 297.0, 309.0, 321.0, 333.0};
-  const double* bodyY = state.program == 0 ? blueBodyY : blackBodyY;
-  const double* nutY = state.program == 0 ? blueNutY : blackNutY;
-  const double denom = 1.0 - std::pow(2.0, -cal.frets / 12.0);
-  auto gpos = [&](int f) {
-    const int ff = std::clamp(f, 0, cal.frets);
-    return (1.0 - std::pow(2.0, -ff / 12.0)) / denom;
-  };
+  *x = view.tx + view.scale * (ca * dx - sa * dy);
+  *y = view.ty + view.scale * (sa * dx + ca * dy);
+  return true;
+}
 
+void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state) const {
   const Rgb accent = state.program == 0 ? kBlueHot : kAmber;
   for (int n = 16; n <= 64; ++n) {
     const float life = std::max(state.hit[n], state.active[n] ? 0.45f : 0.0f);
@@ -595,38 +879,40 @@ void Panel::drawPhotoDots(cairo_t* cr, const PanelState& state) const {
     if (!noteToFret(n, state.program, &string, &fret)) {
       continue;
     }
-    double g = 0.0;
-    if (fret > 0) {
-      g = (gpos(fret - 1) + gpos(fret)) * 0.5;
-    } else if (fret < 0) {
-      g = -0.045;
+    double x = 0.0;
+    double y = 0.0;
+    if (!photoDotCenter(state, n, &x, &y)) {
+      continue;
     }
-    const double px = cal.nutX + (cal.bodyX - cal.nutX) * g;
-    // Each string is drawn straight from the nut to the body end in the
-    // photograph; interpolate its own row instead of assuming equal spacing.
-    const double py = nutY[string] + (bodyY[string] - nutY[string]) * g;
-    const double dx = px - view.nutX;
-    const double dy = py - view.nutY;
-    const double x =
-        view.tx + view.scale * (ca * dx - sa * dy);
-    const double y =
-        view.ty + view.scale * (sa * dx + ca * dy);
-    const double base = state.program == 0 ? 4.2 : 3.4;
-    const double grow = state.program == 0 ? 2.0 : 1.6;
+    const bool open = fret <= 0;
+    const double base =
+        (state.program == 0 ? 4.2 : 3.4) * (open ? 0.86 : 1.0);
+    const double grow =
+        (state.program == 0 ? 2.0 : 1.6) * (open ? 0.75 : 1.0);
     const double r = base + grow * life;
+    const double glowRadius = std::max(8.0, r * (open ? 2.5 : 3.4));
 
     cairo_pattern_t* glow =
-        cairo_pattern_create_radial(x, y, 1, x, y, std::max(10.0, r * 3.4));
-    cairo_pattern_add_color_stop_rgba(glow, 0.0, accent.r, accent.g, accent.b,
-                                      0.55 * life);
-    cairo_pattern_add_color_stop_rgba(glow, 0.45, accent.r, accent.g, accent.b,
-                                      0.16 * life);
+        cairo_pattern_create_radial(x, y, 1, x, y, glowRadius);
+    cairo_pattern_add_color_stop_rgba(
+        glow, 0.0, accent.r, accent.g, accent.b,
+        0.55 * life * (open ? 0.62 : 1.0));
+    cairo_pattern_add_color_stop_rgba(
+        glow, 0.45, accent.r, accent.g, accent.b,
+        0.16 * life * (open ? 0.62 : 1.0));
     cairo_pattern_add_color_stop_rgba(glow, 1.0, accent.r, accent.g, accent.b,
                                       0.0);
     cairo_set_source(cr, glow);
-    cairo_arc(cr, x, y, std::max(10.0, r * 3.4), 0, 2 * kPi);
+    cairo_arc(cr, x, y, glowRadius, 0, 2 * kPi);
     cairo_fill(cr);
     cairo_pattern_destroy(glow);
+
+    // A thin dark halo keeps adjacent open-string dots readable when several
+    // notes share the nut.
+    setRgb(cr, {0.008, 0.012, 0.020}, 0.62);
+    cairo_set_line_width(cr, 1.3);
+    cairo_arc(cr, x, y, r + 1.0, 0, 2 * kPi);
+    cairo_stroke(cr);
 
     setRgb(cr, accent, 0.25 + 0.7 * life);
     cairo_arc(cr, x, y, r, 0, 2 * kPi);
@@ -1070,6 +1356,17 @@ void Panel::layout(const PanelState& state) {
     b.label = label;
     widgets_.push_back(b);
   };
+  auto help = [&](double x, double y, double w, double h, const char* label) {
+    Widget b;
+    b.kind = Kind::Help;
+    b.param = 0xffffffffu;
+    b.x = x;
+    b.y = y;
+    b.w = w;
+    b.h = h;
+    b.label = label;
+    widgets_.push_back(b);
+  };
 
   // Program row.
   tab(P_PROGRAM, 0, 24, 396, 86, 26, "BLUE");
@@ -1078,12 +1375,14 @@ void Panel::layout(const PanelState& state) {
   pill(P_MONO, 282, 396, 66, 26, "MONO");
   if (state.program == 0) {
     pill(P_LOW_STR, 356, 396, 92, 26, "LOW STR");
+    help(456, 396, 108, 26, "KEYSWITCHES");
   } else {
     button(P_ARTIC, 0, 456, 396, 84, 26, "PLUCK");
     button(P_ARTIC, 1, 546, 396, 84, 26, "GHOST");
     button(P_ARTIC, 2, 636, 396, 84, 26, "STACC");
     button(P_ARTIC, 3, 726, 396, 84, 26, "BTB");
     button(P_ARTIC, 4, 816, 396, 84, 26, "BTB OPEN");
+    help(908, 396, 108, 26, "KEYSWITCHES");
   }
 
   // Knob row.
@@ -1137,9 +1436,8 @@ void Panel::drawControls(cairo_t* cr, const Shared& shared,
 
   // Credit and status.
   text(cr,
-       "Samples & photos: Karoryfer Black And Blue Basses (CC0) · "
-       "Drogomir Smolken",
-       24, 610, 7.0, 0, kDim.r, kDim.g, kDim.b);
+       "Samples: Karoryfer Black And Blue Basses (CC0) · Drogomir Smolken",
+       24, kPanelHeight - 20, 7.0, 0, kDim.r, kDim.g, kDim.b);
   const char* status = "LIBRARY MISSING";
   Rgb statusColor = {0.95, 0.45, 0.35};
   if (state.libraryState == 1) {
@@ -1149,22 +1447,25 @@ void Panel::drawControls(cairo_t* cr, const Shared& shared,
     status = "READY";
     statusColor = kMint;
   }
-  text(cr, status, 1016, 610, 7.0, 2, statusColor.r, statusColor.g,
-       statusColor.b);
-  text(cr, "v0.1.0", 1016, 598, 6.5, 2, kFaint.r, kFaint.g, kFaint.b);
+  text(cr, status, 1016, kPanelHeight - 20, 7.0, 2, statusColor.r,
+       statusColor.g, statusColor.b);
+  const std::string version = std::string("v") + kVersion;
+  text(cr, version, 1016, kPanelHeight - 32, 6.5, 2, kFaint.r, kFaint.g,
+       kFaint.b);
 
   (void)shared;
 }
 
 void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
                        const PanelState& state) const {
-  const double v = shared.get(w.param);
+  const double v = w.kind == Kind::Help ? 0.0 : shared.get(w.param);
   switch (w.kind) {
     case Kind::Knob: {
       drawKnob(cr, w, v);
       const std::string val = valueText(w.param, shared);
-      text(cr, val, w.x, w.y + w.r * 1.38 + 27, 7.5, 1, kDim.r, kDim.g,
-           kDim.b);
+      const Rgb accent = accentProgram_ == 0 ? kBlueHot : kAmber;
+      text(cr, val, w.x, w.y + w.r * 1.38 + 27, 7.5, 1, accent.r, accent.g,
+           accent.b);
       break;
     }
     case Kind::Tab:
@@ -1176,6 +1477,24 @@ void Panel::drawWidget(cairo_t* cr, const Widget& w, const Shared& shared,
     case Kind::Button:
       drawButton(cr, w, std::fabs(v - static_cast<double>(w.value)) < 0.5);
       break;
+    case Kind::Help: {
+      const Rgb accent = accentProgram_ == 0 ? kBlueHot : kAmber;
+      roundRect(cr, w.x, w.y, w.w, w.h, 4);
+      cairo_pattern_t* pat = cairo_pattern_create_linear(0, w.y, 0,
+                                                         w.y + w.h);
+      cairo_pattern_add_color_stop_rgb(pat, 0.0, 0.18, 0.17, 0.16);
+      cairo_pattern_add_color_stop_rgb(pat, 1.0, 0.10, 0.10, 0.11);
+      cairo_set_source(cr, pat);
+      cairo_fill(cr);
+      cairo_pattern_destroy(pat);
+      setRgb(cr, accent, 0.55);
+      cairo_set_line_width(cr, 1.0);
+      roundRect(cr, w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1, 4);
+      cairo_stroke(cr);
+      text(cr, w.label, w.x + w.w * 0.5, w.y + w.h * 0.5 + 3.2, 7.6, 1,
+           accent.r, accent.g, accent.b);
+      break;
+    }
   }
   (void)state;
 }
@@ -1184,107 +1503,136 @@ void Panel::drawKnob(cairo_t* cr, const Widget& w, double value) const {
   const double cx = w.x;
   const double cy = w.y;
   const double r = w.r;
-  const Rgb accent = kBlueHot;
+  const Rgb accent = accentProgram_ == 0 ? kBlueHot : kAmber;
+  const Rgb cap = accentProgram_ == 0 ? Rgb{0.84, 0.88, 0.92}
+                                      : Rgb{0.91, 0.86, 0.77};
 
-  setRgb(cr, kDim, 0.65);
+  // Fine tick ring, like the Suite Rack module knobs.
+  setRgb(cr, accent, 0.42);
   cairo_set_line_width(cr, 1.0);
   for (int i = 0; i <= 10; ++i) {
     const double a = knobAngle(i / 10.0);
-    cairo_move_to(cr, cx + std::cos(a) * r * 1.28,
-                  cy + std::sin(a) * r * 1.28);
-    cairo_line_to(cr, cx + std::cos(a) * r * 1.38,
-                  cy + std::sin(a) * r * 1.38);
+    cairo_move_to(cr, cx + std::cos(a) * r * 1.10,
+                  cy + std::sin(a) * r * 1.10);
+    cairo_line_to(cr, cx + std::cos(a) * r * 1.20,
+                  cy + std::sin(a) * r * 1.20);
     cairo_stroke(cr);
   }
 
-  const double a = knobAngle(std::min(std::max(value, 0.0), 1.0));
-  setRgb(cr, accent, 0.75);
-  cairo_set_line_width(cr, 2.2);
-  cairo_arc(cr, cx, cy, r * 1.16, knobAngle(0), a);
-  cairo_stroke(cr);
-
+  // Dark outer body.
   cairo_pattern_t* body = cairo_pattern_create_linear(0, cy - r, 0, cy + r);
-  cairo_pattern_add_color_stop_rgb(body, 0.0, 0.20, 0.23, 0.27);
-  cairo_pattern_add_color_stop_rgb(body, 0.55, 0.12, 0.14, 0.17);
-  cairo_pattern_add_color_stop_rgb(body, 1.0, 0.055, 0.065, 0.080);
+  cairo_pattern_add_color_stop_rgb(body, 0.0, 0.20, 0.21, 0.23);
+  cairo_pattern_add_color_stop_rgb(body, 0.55, 0.11, 0.12, 0.14);
+  cairo_pattern_add_color_stop_rgb(body, 1.0, 0.045, 0.050, 0.062);
   cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
   cairo_set_source(cr, body);
   cairo_fill(cr);
   cairo_pattern_destroy(body);
   setRgb(cr, {0, 0, 0}, 0.55);
   cairo_set_line_width(cr, 1.2);
+  cairo_arc(cr, cx, cy, r, 0, 2 * kPi);
   cairo_stroke(cr);
-  setRgb(cr, {1, 1, 1}, 0.08);
-  cairo_arc(cr, cx, cy, r - 1.2, 0, 2 * kPi);
+
+  // Light centre cap.
+  cairo_pattern_t* face = cairo_pattern_create_linear(
+      0, cy - r * 0.79, 0, cy + r * 0.79);
+  cairo_pattern_add_color_stop_rgb(face, 0.0, cap.r, cap.g, cap.b);
+  cairo_pattern_add_color_stop_rgb(face, 0.55, cap.r * 0.92, cap.g * 0.92,
+                                   cap.b * 0.92);
+  cairo_pattern_add_color_stop_rgb(face, 1.0, cap.r * 0.72, cap.g * 0.72,
+                                   cap.b * 0.72);
+  cairo_arc(cr, cx, cy, r * 0.79, 0, 2 * kPi);
+  cairo_set_source(cr, face);
+  cairo_fill(cr);
+  cairo_pattern_destroy(face);
+  setRgb(cr, {0, 0, 0}, 0.28);
   cairo_set_line_width(cr, 1.0);
+  cairo_arc(cr, cx, cy, r * 0.79, 0, 2 * kPi);
   cairo_stroke(cr);
 
+  const double a = knobAngle(std::min(std::max(value, 0.0), 1.0));
+
+  // Accent value arc just outside the body.
+  setRgb(cr, accent, 0.95);
+  cairo_set_line_width(cr, 2.2);
+  cairo_arc(cr, cx, cy, r + 1.8, knobAngle(0), a);
+  cairo_stroke(cr);
+
+  // Dark pointer across the cream cap.
+  setRgb(cr, {0.07, 0.075, 0.085});
   cairo_set_line_width(cr, 2.4);
-  setRgb(cr, accent);
-  cairo_move_to(cr, cx + std::cos(a) * r * 0.26,
-                cy + std::sin(a) * r * 0.26);
-  cairo_line_to(cr, cx + std::cos(a) * r * 0.76,
-                cy + std::sin(a) * r * 0.76);
+  cairo_move_to(cr, cx + std::cos(a) * r * 0.18,
+                cy + std::sin(a) * r * 0.18);
+  cairo_line_to(cr, cx + std::cos(a) * r * 0.62,
+                cy + std::sin(a) * r * 0.62);
   cairo_stroke(cr);
 
-  text(cr, w.label, cx, cy + r * 1.38 + 15, 8.5, 1, kText.r, kText.g, kText.b);
+  text(cr, w.label, cx, cy + r * 1.38 + 15, 8.5, 1, kText.r, kText.g,
+       kText.b);
 }
 
 void Panel::drawButton(cairo_t* cr, const Widget& w, bool lit) const {
-  const Rgb base = lit ? Rgb{0.30, 0.61, 0.82} : Rgb{0.11, 0.13, 0.16};
+  const Rgb accent = accentProgram_ == 0 ? kBlueHot : kAmber;
+  const Rgb base = lit ? accent : Rgb{0.155, 0.145, 0.135};
   cairo_pattern_t* pat = cairo_pattern_create_linear(0, w.y, 0, w.y + w.h);
-  cairo_pattern_add_color_stop_rgb(pat, 0.0, base.r + 0.05, base.g + 0.05,
-                                   base.b + 0.05);
-  cairo_pattern_add_color_stop_rgb(pat, 1.0, base.r - 0.03, base.g - 0.03,
-                                   base.b - 0.03);
+  cairo_pattern_add_color_stop_rgb(pat, 0.0, base.r + 0.035, base.g + 0.030,
+                                   base.b + 0.025);
+  cairo_pattern_add_color_stop_rgb(pat, 1.0, base.r - 0.020, base.g - 0.020,
+                                   base.b - 0.018);
   roundRect(cr, w.x, w.y, w.w, w.h, 4);
   cairo_set_source(cr, pat);
   cairo_fill(cr);
   cairo_pattern_destroy(pat);
-  setRgb(cr, lit ? Rgb{0.80, 0.94, 1.0} : Rgb{1, 1, 1}, lit ? 0.55 : 0.10);
+  if (lit) {
+    setRgb(cr, {1.0, 0.95, 0.88}, 0.50);
+  } else {
+    setRgb(cr, {1.0, 0.95, 0.88}, 0.10);
+  }
   cairo_set_line_width(cr, 1.0);
   roundRect(cr, w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1, 4);
   cairo_stroke(cr);
   text(cr, w.label, w.x + w.w * 0.5, w.y + w.h * 0.5 + 3.5, 8.2, 1,
-       lit ? 0.055 : kText.r, lit ? 0.10 : kText.g, lit ? 0.13 : kText.b);
+       lit ? 0.070 : kText.r, lit ? 0.075 : kText.g, lit ? 0.070 : kText.b);
 }
 
 void Panel::drawPill(cairo_t* cr, const Widget& w, bool lit) const {
-  const Rgb base = lit ? Rgb{0.90, 0.62, 0.26} : Rgb{0.10, 0.12, 0.15};
-  roundRect(cr, w.x, w.y, w.w, w.h, 13);
+  const Rgb accent = accentProgram_ == 0 ? kBlueHot : kAmber;
+  const Rgb base = lit ? accent : Rgb{0.145, 0.135, 0.125};
+  roundRect(cr, w.x, w.y, w.w, w.h, 4);
   cairo_pattern_t* pat = cairo_pattern_create_linear(0, w.y, 0, w.y + w.h);
-  cairo_pattern_add_color_stop_rgb(pat, 0.0, base.r + 0.03, base.g + 0.03,
-                                   base.b + 0.03);
-  cairo_pattern_add_color_stop_rgb(pat, 1.0, base.r - 0.03, base.g - 0.03,
-                                   base.b - 0.03);
+  cairo_pattern_add_color_stop_rgb(pat, 0.0, base.r + 0.030, base.g + 0.028,
+                                   base.b + 0.024);
+  cairo_pattern_add_color_stop_rgb(pat, 1.0, base.r - 0.018, base.g - 0.018,
+                                   base.b - 0.016);
   cairo_set_source(cr, pat);
   cairo_fill(cr);
   cairo_pattern_destroy(pat);
-  setRgb(cr, lit ? Rgb{1.0, 0.86, 0.62} : Rgb{1, 1, 1}, lit ? 0.6 : 0.12);
+  setRgb(cr, {1.0, 0.95, 0.88}, lit ? 0.45 : 0.10);
   cairo_set_line_width(cr, 1.0);
-  roundRect(cr, w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1, 13);
+  roundRect(cr, w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1, 4);
   cairo_stroke(cr);
   text(cr, w.label, w.x + w.w * 0.5, w.y + w.h * 0.5 + 3.2, 7.6, 1,
-       lit ? 0.08 : kText.r, lit ? 0.09 : kText.g, lit ? 0.10 : kText.b);
+       lit ? 0.070 : kText.r, lit ? 0.075 : kText.g, lit ? 0.070 : kText.b);
 }
 
 void Panel::drawTab(cairo_t* cr, const Widget& w, bool lit) const {
-  const Rgb base = lit ? Rgb{0.30, 0.61, 0.82} : Rgb{0.095, 0.115, 0.14};
+  const Rgb accent = accentProgram_ == 0 ? kBlueHot : kAmber;
+  const Rgb base = lit ? accent : Rgb{0.135, 0.130, 0.125};
   roundRect(cr, w.x, w.y, w.w, w.h, 4);
   cairo_pattern_t* pat = cairo_pattern_create_linear(0, w.y, 0, w.y + w.h);
-  cairo_pattern_add_color_stop_rgb(pat, 0.0, base.r + 0.04, base.g + 0.04,
-                                   base.b + 0.04);
-  cairo_pattern_add_color_stop_rgb(pat, 1.0, base.r - 0.02, base.g - 0.02,
-                                   base.b - 0.02);
+  cairo_pattern_add_color_stop_rgb(pat, 0.0, base.r + 0.035, base.g + 0.032,
+                                   base.b + 0.028);
+  cairo_pattern_add_color_stop_rgb(pat, 1.0, base.r - 0.020, base.g - 0.020,
+                                   base.b - 0.018);
   cairo_set_source(cr, pat);
   cairo_fill(cr);
   cairo_pattern_destroy(pat);
-  setRgb(cr, lit ? Rgb{0.82, 0.95, 1.0} : Rgb{1, 1, 1}, lit ? 0.55 : 0.10);
+  setRgb(cr, {1.0, 0.95, 0.88}, lit ? 0.50 : 0.10);
   cairo_set_line_width(cr, 1.0);
   roundRect(cr, w.x + 0.5, w.y + 0.5, w.w - 1, w.h - 1, 4);
   cairo_stroke(cr);
   text(cr, w.label, w.x + w.w * 0.5, w.y + w.h * 0.5 + 3.6, 8.6, 1,
-       lit ? 0.055 : kText.r, lit ? 0.10 : kText.g, lit ? 0.13 : kText.b);
+       lit ? 0.070 : kText.r, lit ? 0.075 : kText.g, lit ? 0.070 : kText.b);
 }
 
 bool Panel::hitWidget(const Widget& w, double x, double y) const {
@@ -1296,12 +1644,136 @@ bool Panel::hitWidget(const Widget& w, double x, double y) const {
   return x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h;
 }
 
+bool Panel::hitFretboard(const PanelState& state, double x, double y,
+                         int* note) const {
+  if (x < 0.0 || x > kPanelWidth || y < 56.0 || y > 360.0) {
+    return false;
+  }
+  const PhotoView view = photoView(state.program);
+  const PhotoCal& cal = photoCal(state.program);
+  const double ca = std::cos(view.angle);
+  const double sa = std::sin(view.angle);
+  const double dx = x - view.tx;
+  const double dy = y - view.ty;
+  const double ix = view.nutX + (ca * dx + sa * dy) / view.scale;
+  const double iy = view.nutY + (-sa * dx + ca * dy) / view.scale;
+
+  // Include the open-string dots, which sit just behind the nut.
+  if (ix < cal.bodyX - 6.0 || ix > cal.nutX + 55.0) {
+    return false;
+  }
+  int fret = 0;
+  // The open-string dots sit on the nut, so give the nut wire a small open
+  // zone. Fret 1 starts just inside it.
+  if (ix < cal.nutX - 6.0) {
+    for (int f = 1; f <= cal.frets; ++f) {
+      if (ix > cal.wire[f]) {
+        fret = f;
+        break;
+      }
+    }
+    if (fret == 0) {
+      fret = cal.frets;
+    }
+  }
+  const double t =
+      (ix - cal.strNutX) / (cal.strBodyX - cal.strNutX);
+
+  int bestString = -1;
+  double bestDist = 1.0e9;
+  double nearestSpacing = 12.0;
+  for (int s = 0; s < 5; ++s) {
+    const double sy = cal.nutY[s] + (cal.bodyY[s] - cal.nutY[s]) * t;
+    const double d = std::fabs(iy - sy);
+    if (d < bestDist) {
+      bestDist = d;
+      bestString = s;
+    }
+  }
+  for (int s = 0; s < 4; ++s) {
+    const double y0 = cal.nutY[s] + (cal.bodyY[s] - cal.nutY[s]) * t;
+    const double y1 =
+        cal.nutY[s + 1] + (cal.bodyY[s + 1] - cal.nutY[s + 1]) * t;
+    nearestSpacing = std::min(nearestSpacing, std::fabs(y1 - y0));
+  }
+  if (bestString < 0 || bestDist > std::max(7.0, nearestSpacing * 0.9)) {
+    return false;
+  }
+
+  constexpr int kOpen[5] = {23, 28, 33, 38, 43};
+  const int value = kOpen[bestString] + fret;
+  if (value < 16 || value > 64) {
+    return false;
+  }
+  *note = value;
+  return true;
+}
+
 bool Panel::pointerDown(Shared& shared, PanelState& state, double x, double y,
                         bool fine) {
   (void)fine;
   mouseX_ = x;
   mouseY_ = y;
   layout(state);
+  if (state.keyswitchHelp) {
+    if (inRect(x, y, kKsCloseX, kKsCloseY, kKsCloseW, kKsCloseH) ||
+        !inRect(x, y, kKsCardX, kKsCardY, kKsCardW, kKsCardH)) {
+      state.keyswitchHelp = false;
+    }
+    // The help card is modal: consume every click.
+    return true;
+  }
+  if (state.presetOpen) {
+    if (inRect(x, y, kPresetCloseX, kPresetCloseY, kPresetCloseW,
+               kPresetCloseH) ||
+        !inRect(x, y, kPresetCardX, kPresetCardY, kPresetCardW,
+                kPresetCardH)) {
+      state.presetOpen = false;
+      return true;
+    }
+    for (int i = 0; i < kPresetCount; ++i) {
+      const RowRect r = presetRowRect(i);
+      if (inRect(x, y, r.x, r.y, r.w, r.h)) {
+        applyPreset(shared, state, i);
+        return true;
+      }
+    }
+    return true;
+  }
+  if (inRect(x, y, kPresetPrevX, kPresetPrevY, kPresetPrevW,
+             kPresetPrevH) ||
+      inRect(x, y, kPresetNextX, kPresetNextY, kPresetNextW,
+             kPresetNextH)) {
+    const bool prev = x < 480.0;
+    int idx = state.preset;
+    if (idx < 0 || idx >= kPresetCount) {
+      idx = prev ? kPresetCount - 1 : 0;
+    } else {
+      idx = (idx + (prev ? kPresetCount - 1 : 1)) % kPresetCount;
+    }
+    applyPreset(shared, state, idx);
+    return true;
+  }
+  if (inRect(x, y, kPresetNameX, kPresetNameY, kPresetNameW,
+             kPresetNameH) ||
+      inRect(x, y, kPresetBrowseX, kPresetBrowseY, kPresetBrowseW,
+             kPresetBrowseH)) {
+    state.presetOpen = true;
+    state.keyswitchHelp = false;
+    return true;
+  }
+  if (inRect(x, y, kLegatoX, kLegatoY, kLegatoW, kLegatoH)) {
+    const int mode = (std::clamp(state.legato, 0, 3) + 1) % 4;
+    shared.set(P_LEGATO, mode);
+    state.legato = mode;
+    return true;
+  }
+  if (inRect(x, y, kAltPickX, kAltPickY, kAltPickW, kAltPickH)) {
+    const int mode = (std::clamp(state.altPick, 0, 3) + 1) % 4;
+    shared.set(P_ALT_PICK, mode);
+    state.altPick = mode;
+    return true;
+  }
   const auto now = std::chrono::steady_clock::now().time_since_epoch();
   const double t = std::chrono::duration<double>(now).count();
   for (const Widget& w : widgets_) {
@@ -1313,6 +1785,7 @@ bool Panel::pointerDown(Shared& shared, PanelState& state, double x, double y,
           w.param == lastClickParam_ && (t - lastClickTime_) < 0.35;
       lastClickParam_ = twice ? 0xffffffffu : w.param;
       lastClickTime_ = t;
+      state.presetEdited = true;
       if (twice) {
         shared.set(w.param, kParamSpecs[w.param].def);
         return true;
@@ -1322,13 +1795,32 @@ bool Panel::pointerDown(Shared& shared, PanelState& state, double x, double y,
       dragStartValue_ = shared.get(w.param);
       return false;
     }
-    if (w.kind == Kind::Tab) {
+    if (w.kind == Kind::Help) {
+      state.keyswitchHelp = true;
+      state.presetOpen = false;
+      return true;
+    } else if (w.kind == Kind::Tab) {
       shared.set(w.param, static_cast<double>(w.value));
+      if (w.param == P_PROGRAM) {
+        state.preset = -1;
+        state.presetEdited = false;
+      } else {
+        state.presetEdited = true;
+      }
     } else if (w.kind == Kind::Button) {
       shared.set(w.param, static_cast<double>(w.value));
+      state.presetEdited = true;
     } else {
       shared.set(w.param, shared.get(w.param) > 0.5 ? 0.0 : 1.0);
+      state.presetEdited = true;
     }
+    return true;
+  }
+  int note = -1;
+  if (onAudition && hitFretboard(state, x, y, &note)) {
+    auditionActive_ = true;
+    auditionNote_ = note;
+    onAudition(note, true);
     return true;
   }
   return false;
@@ -1340,6 +1832,14 @@ bool Panel::pointerMove(Shared& shared, PanelState& state, double x, double y,
   mouseX_ = x;
   mouseY_ = y;
   if (dragParam_ < 0) {
+    if (auditionActive_) {
+      int note = -1;
+      if (hitFretboard(state, x, y, &note) && note != auditionNote_) {
+        onAudition(auditionNote_, false);
+        auditionNote_ = note;
+        onAudition(note, true);
+      }
+    }
     return false;
   }
   const double range = fine ? 900.0 : 180.0;
@@ -1349,7 +1849,205 @@ bool Panel::pointerMove(Shared& shared, PanelState& state, double x, double y,
   return true;
 }
 
-void Panel::pointerUp() { dragParam_ = -1; }
+bool Panel::pointerScroll(Shared& shared, PanelState& state, double x,
+                         double y, double delta, bool fine) {
+  if (delta == 0.0) {
+    return false;
+  }
+  layout(state);
+  for (const Widget& w : widgets_) {
+    if (w.kind != Kind::Knob || !hitWidget(w, x, y)) {
+      continue;
+    }
+    const ParamSpec& s = kParamSpecs[w.param];
+    const double span = s.max - s.min;
+    const double step = s.stepped ? 1.0 : span * (fine ? 0.002 : 0.02);
+    double v = shared.get(w.param) + delta * step;
+    v = std::clamp(v, s.min, s.max);
+    if (s.stepped) {
+      v = std::round(v);
+    }
+    shared.set(w.param, v);
+    state.presetEdited = true;
+    return true;
+  }
+  return false;
+}
+
+void Panel::pointerUp() {
+  dragParam_ = -1;
+  if (auditionActive_) {
+    onAudition(auditionNote_, false);
+    auditionActive_ = false;
+    auditionNote_ = -1;
+  }
+}
+
+void Panel::drawKeyswitchHelp(cairo_t* cr, const PanelState& state) const {
+  const Rgb accent = state.program == 0 ? kBlueHot : kAmber;
+
+  // Dim the panel behind the modal card.
+  cairo_set_source_rgba(cr, 0.008, 0.010, 0.016, 0.72);
+  cairo_rectangle(cr, 0, 0, kPanelWidth, kPanelHeight);
+  cairo_fill(cr);
+
+  setRgb(cr, {0, 0, 0}, 0.55);
+  roundRect(cr, kKsCardX + 4, kKsCardY + 6, kKsCardW, kKsCardH, 8);
+  cairo_fill(cr);
+
+  roundRect(cr, kKsCardX, kKsCardY, kKsCardW, kKsCardH, 8);
+  setRgb(cr, {0.052, 0.058, 0.072}, 1.0);
+  cairo_fill(cr);
+  setRgb(cr, accent, 0.38);
+  cairo_set_line_width(cr, 1.0);
+  roundRect(cr, kKsCardX + 0.5, kKsCardY + 0.5, kKsCardW - 1,
+            kKsCardH - 1, 8);
+  cairo_stroke(cr);
+
+  setRgb(cr, accent, 0.90);
+  cairo_rectangle(cr, kKsCardX + 1, kKsCardY + 1, kKsCardW - 2, 3);
+  cairo_fill(cr);
+
+  text(cr, "KEYSWITCHES", kKsCardX + 30, kKsCardY + 38, 17.0, 0, kText.r,
+       kText.g, kText.b);
+  text(cr, state.program == 0 ? "BLACK BASS ONLY · HOST MIDI NOTES 12-16"
+                              : "BLACK BASS · HOST MIDI NOTES 12-16",
+       kKsCardX + 30, kKsCardY + 58, 8.0, 0, kDim.r, kDim.g, kDim.b);
+
+  setRgb(cr, {1, 1, 1}, 0.10);
+  cairo_set_line_width(cr, 1.0);
+  cairo_move_to(cr, kKsCardX + 30, kKsCardY + 72.5);
+  cairo_line_to(cr, kKsCardX + kKsCardW - 30, kKsCardY + 72.5);
+  cairo_stroke(cr);
+
+  for (int i = 0; i < suite::kKeyswitchCount; ++i) {
+    const double y = kKsCardY + 98 + i * 32;
+    const bool active = i == state.artic;
+    if (active) {
+      roundRect(cr, kKsCardX + 24, y - 6, kKsCardW - 48, 28, 4);
+      setRgb(cr, accent, 0.14);
+      cairo_fill(cr);
+      setRgb(cr, accent, 0.40);
+      cairo_set_line_width(cr, 1.0);
+      roundRect(cr, kKsCardX + 24.5, y - 5.5, kKsCardW - 49, 27, 4);
+      cairo_stroke(cr);
+    }
+    char number[8];
+    std::snprintf(number, sizeof(number), "%d", suite::kKeyswitches[i].note);
+    setRgb(cr, accent, active ? 1.0 : 0.72);
+    text(cr, number, kKsCardX + 40, y + 12, 10.5, 0, accent.r, accent.g,
+         accent.b);
+    text(cr, suite::kKeyswitches[i].name, kKsCardX + 104, y + 12, 10.5, 0,
+         active ? accent.r : kText.r, active ? accent.g : kText.g,
+         active ? accent.b : kText.b);
+  }
+
+  const char* lines[] = {
+      "Send these notes from your MIDI editor to switch articulation.",
+      "CLAP hosts display them as named keys in the piano roll.",
+      "The on-screen buttons and the artic parameter follow incoming",
+      "keyswitches. Keyswitch notes are silent and never play as notes.",
+      "The blue bass has no articulations; switch to BLACK to use them.",
+  };
+  for (int i = 0; i < 5; ++i) {
+    const bool last = i == 4;
+    const Rgb c = last ? kText : kDim;
+    text(cr, lines[i], kKsCardX + 30, kKsCardY + 274 + i * 15.5, 8.0, 0,
+         c.r, c.g, c.b);
+  }
+  text(cr,
+       "LEGATO: 8 Off · 9 Slide · 10 Hammer/Pull · 11 Auto · "
+       "12 Pluck/Normal + Legato Off",
+       kKsCardX + 30, kKsCardY + 356, 7.2, 0, accent.r, accent.g, accent.b);
+
+  roundRect(cr, kKsCloseX, kKsCloseY, kKsCloseW, kKsCloseH, 4);
+  setRgb(cr, accent, 0.95);
+  cairo_fill(cr);
+  setRgb(cr, {1.0, 0.96, 0.90}, 0.45);
+  cairo_set_line_width(cr, 1.0);
+  roundRect(cr, kKsCloseX + 0.5, kKsCloseY + 0.5, kKsCloseW - 1,
+            kKsCloseH - 1, 4);
+  cairo_stroke(cr);
+  text(cr, "CLOSE", kKsCloseX + kKsCloseW * 0.5, kKsCloseY + 17.5, 8.4, 1,
+       0.07, 0.075, 0.07);
+}
+
+void Panel::drawPresetBrowser(cairo_t* cr, const PanelState& state) const {
+  const Rgb accent = state.program == 0 ? kBlueHot : kAmber;
+
+  cairo_set_source_rgba(cr, 0.008, 0.010, 0.016, 0.74);
+  cairo_rectangle(cr, 0, 0, kPanelWidth, kPanelHeight);
+  cairo_fill(cr);
+
+  setRgb(cr, {0, 0, 0}, 0.55);
+  roundRect(cr, kPresetCardX + 4, kPresetCardY + 6, kPresetCardW,
+            kPresetCardH, 8);
+  cairo_fill(cr);
+
+  roundRect(cr, kPresetCardX, kPresetCardY, kPresetCardW, kPresetCardH, 8);
+  setRgb(cr, {0.041, 0.046, 0.056}, 1.0);
+  cairo_fill(cr);
+  setRgb(cr, accent, 0.38);
+  cairo_set_line_width(cr, 1.0);
+  roundRect(cr, kPresetCardX + 0.5, kPresetCardY + 0.5, kPresetCardW - 1,
+            kPresetCardH - 1, 8);
+  cairo_stroke(cr);
+
+  setRgb(cr, accent, 0.90);
+  cairo_rectangle(cr, kPresetCardX + 1, kPresetCardY + 1, kPresetCardW - 2, 3);
+  cairo_fill(cr);
+
+  text(cr, "PRESETS", kPresetCardX + 30, kPresetCardY + 40, 17.0, 0, kText.r,
+       kText.g, kText.b);
+  text(cr, "FACTORY STATES · 3 PER BASS", kPresetCardX + 30,
+       kPresetCardY + 60, 8.0, 0, kDim.r, kDim.g, kDim.b);
+  setRgb(cr, {1, 1, 1}, 0.10);
+  cairo_set_line_width(cr, 1.0);
+  cairo_move_to(cr, kPresetCardX + 30, kPresetCardY + 74.5);
+  cairo_line_to(cr, kPresetCardX + kPresetCardW - 30, kPresetCardY + 74.5);
+  cairo_stroke(cr);
+
+  text(cr, "BLUE BASS", 210, 174, 9.0, 0, kBlueHot.r, kBlueHot.g,
+       kBlueHot.b);
+  text(cr, "BLACK BASS", 550, 174, 9.0, 0, kAmber.r, kAmber.g, kAmber.b);
+
+  for (int i = 0; i < kPresetCount; ++i) {
+    const RowRect r = presetRowRect(i);
+    const bool active = i == state.preset;
+    const Rgb rowAccent = i < 3 ? kBlueHot : kAmber;
+    roundRect(cr, r.x, r.y, r.w, r.h, 4);
+    if (active) {
+      setRgb(cr, rowAccent, 0.14);
+    } else {
+      setRgb(cr, {0.060, 0.065, 0.076}, 1.0);
+    }
+    cairo_fill(cr);
+    setRgb(cr, active ? rowAccent : Rgb{1, 1, 1}, active ? 0.55 : 0.08);
+    cairo_set_line_width(cr, 1.0);
+    roundRect(cr, r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 4);
+    cairo_stroke(cr);
+    text(cr, kPresets[i].name, r.x + 14, r.y + 22, 10.0, 0,
+         active ? rowAccent.r : kText.r, active ? rowAccent.g : kText.g,
+         active ? rowAccent.b : kText.b);
+    text(cr, kPresets[i].description, r.x + 14, r.y + 39, 7.0, 0, kDim.r,
+         kDim.g, kDim.b);
+  }
+
+  text(cr, "First two per bass are mono · the third is a wider colour.",
+       kPresetCardX + 30, kPresetCardY + 356, 7.2, 0, kDim.r, kDim.g, kDim.b);
+
+  roundRect(cr, kPresetCloseX, kPresetCloseY, kPresetCloseW, kPresetCloseH,
+            4);
+  setRgb(cr, accent, 0.95);
+  cairo_fill(cr);
+  setRgb(cr, {1.0, 0.96, 0.90}, 0.45);
+  cairo_set_line_width(cr, 1.0);
+  roundRect(cr, kPresetCloseX + 0.5, kPresetCloseY + 0.5, kPresetCloseW - 1,
+            kPresetCloseH - 1, 4);
+  cairo_stroke(cr);
+  text(cr, "CLOSE", kPresetCloseX + kPresetCloseW * 0.5,
+       kPresetCloseY + 17.5, 8.4, 1, 0.07, 0.075, 0.07);
+}
 
 void Panel::drawValueBubble(cairo_t* cr, uint32_t param, double value) const {
   const char* name = kParamSpecs[param].name;
@@ -1385,7 +2083,8 @@ void Panel::drawValueBubble(cairo_t* cr, uint32_t param, double value) const {
   roundRect(cr, x, y, w, h, 5);
   setRgb(cr, {0.03, 0.04, 0.05}, 0.97);
   cairo_fill(cr);
-  setRgb(cr, kBlueHot, 0.55);
+  const Rgb accent = accentProgram_ == 0 ? kBlueHot : kAmber;
+  setRgb(cr, accent, 0.55);
   cairo_set_line_width(cr, 1.0);
   roundRect(cr, x + 0.5, y + 0.5, w - 1, h - 1, 5);
   cairo_stroke(cr);

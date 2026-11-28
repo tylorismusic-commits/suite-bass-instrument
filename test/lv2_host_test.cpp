@@ -50,6 +50,10 @@ enum Port : uint32_t {
   NOTE_TRIGGER,
   NOTE_GATE,
   OUT_LEVEL,
+  UI_NOTE,
+  UI_GATE,
+  UI_ARTIC,
+  UI_LEGATO,
   PORT_COUNT
 };
 
@@ -96,6 +100,7 @@ int main(int argc, char** argv) {
   float peakL = 0, peakR = 0, libraryState = 0, loadedProgram = -1;
   float noteLast = -1, noteTrigger = 0, noteVelocity = 0, noteGate = 0;
   float outLevel = 0;
+  float uiNote = 0, uiGate = 0, uiArtic = 0, uiLegato = 0;
 
   alignas(8) uint8_t midiBuf[1024] = {};
   auto* seq = reinterpret_cast<LV2_Atom_Sequence*>(midiBuf);
@@ -118,6 +123,10 @@ int main(int argc, char** argv) {
   desc->connect_port(handle, NOTE_VELOCITY, &noteVelocity);
   desc->connect_port(handle, NOTE_GATE, &noteGate);
   desc->connect_port(handle, OUT_LEVEL, &outLevel);
+  desc->connect_port(handle, UI_NOTE, &uiNote);
+  desc->connect_port(handle, UI_GATE, &uiGate);
+  desc->connect_port(handle, UI_ARTIC, &uiArtic);
+  desc->connect_port(handle, UI_LEGATO, &uiLegato);
 
   desc->activate(handle);
   float peak = 0;
@@ -152,6 +161,67 @@ int main(int argc, char** argv) {
 
   // Default must be the blue bass.
   check(params[suite::P_PROGRAM] < 0.5f, "defaults to blue bass");
+
+  // The custom UI auditions notes by writing ui_note + ui_gate.  Verify that
+  // the host-visible state follows those ports.  Clear the leftover MIDI
+  // event from the smoke test first.
+  lv2_atom_sequence_clear(seq);
+  uiNote = 33.0f;
+  uiGate = 1.0f;
+  desc->run(handle, 512);
+  check(noteLast >= 32.5f && noteLast <= 33.5f, "ui note on");
+  check(noteGate > 0.5f, "ui note gate on");
+
+  uiNote = 40.0f;
+  desc->run(handle, 512);
+  check(noteLast >= 39.5f && noteLast <= 40.5f, "ui note change");
+
+  uiGate = 0.0f;
+  desc->run(handle, 512);
+  check(noteGate < 0.5f, "ui note gate off");
+
+  // Host keyswitches 12-16 change the articulation without playing a note.
+  auto appendNote = [&](uint8_t key) {
+    uint8_t eventBuffer[sizeof(LV2_Atom_Event) + 3] = {};
+    auto* event = reinterpret_cast<LV2_Atom_Event*>(eventBuffer);
+    event->time.frames = 0;
+    event->body.size = 3;
+    event->body.type = midiType;
+    const uint8_t data[3] = {0x90, key, 100};
+    std::memcpy(eventBuffer + sizeof(LV2_Atom_Event), data, 3);
+    lv2_atom_sequence_append_event(seq, sizeof(midiBuf) - sizeof(LV2_Atom),
+                                   event);
+  };
+  lv2_atom_sequence_clear(seq);
+  params[suite::P_PROGRAM] = 1.0f;
+  desc->run(handle, 512);
+  appendNote(16);
+  desc->run(handle, 512);
+  check(uiArtic > 3.5f && uiArtic < 4.5f, "keyswitch 16 = btb open");
+  lv2_atom_sequence_clear(seq);
+  appendNote(12);
+  desc->run(handle, 512);
+  check(uiArtic > -0.5f && uiArtic < 0.5f, "keyswitch 12 = pluck");
+  check(params[suite::P_ARTIC] < 0.5f, "ui artic port follows keyswitch");
+  lv2_atom_sequence_clear(seq);
+  appendNote(9);
+  desc->run(handle, 512);
+  check(uiLegato > 0.5f && uiLegato < 1.5f, "legato keyswitch 9 = slide");
+  lv2_atom_sequence_clear(seq);
+  appendNote(8);
+  desc->run(handle, 512);
+  check(uiLegato > -0.5f && uiLegato < 0.5f, "legato keyswitch 8 = off");
+  lv2_atom_sequence_clear(seq);
+  appendNote(10);
+  desc->run(handle, 512);
+  check(uiLegato > 1.5f && uiLegato < 2.5f, "legato keyswitch 10 = hammer");
+  lv2_atom_sequence_clear(seq);
+  appendNote(12);
+  desc->run(handle, 512);
+  check(uiLegato > -0.5f && uiLegato < 0.5f,
+        "normal keyswitch 12 resets legato");
+  check(uiArtic > -0.5f && uiArtic < 0.5f,
+        "normal keyswitch 12 selects pluck");
 
   desc->deactivate(handle);
   desc->run(handle, 512);

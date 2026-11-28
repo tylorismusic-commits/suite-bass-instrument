@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(suite_bass VERSION 0.1.0 LANGUAGES CXX)
+project(suite_bass VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -97,6 +97,10 @@ target_link_libraries(suite_bass_lv2_ui PRIVATE
 set_target_properties(suite_bass_lv2_ui PROPERTIES
   PREFIX "" OUTPUT_NAME "suite_bass_ui" LIBRARY_OUTPUT_DIRECTORY "${SUITE_LV2_BUNDLE}")
 
+add_executable(suite_fretboard_test test/fretboard_test.cpp)
+target_link_libraries(suite_fretboard_test PRIVATE suite_panel)
+add_test(NAME suite_fretboard COMMAND suite_fretboard_test)
+
 add_executable(suite_ttl_gen tools/gen_ttl.cpp)
 target_include_directories(suite_ttl_gen PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_custom_target(suite_ttl ALL
@@ -116,6 +120,8 @@ add_custom_command(TARGET suite_bass_lv2 POST_BUILD
           "${CMAKE_SOURCE_DIR}/lv2/suite-bass.lv2/manifest.ttl"
           "${CMAKE_SOURCE_DIR}/assets/fonts/Jost-ExtraBold.ttf"
           "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt"
+          "${CMAKE_SOURCE_DIR}/assets/fonts/Rasa-Bold.ttf"
+          "${CMAKE_SOURCE_DIR}/assets/fonts/Rasa-OFL.txt"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/black_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_shadow.png"
@@ -129,6 +135,8 @@ add_custom_command(TARGET suite_bass_lv2_ui POST_BUILD
           "${CMAKE_SOURCE_DIR}/lv2/suite-bass.lv2/manifest.ttl"
           "${CMAKE_SOURCE_DIR}/assets/fonts/Jost-ExtraBold.ttf"
           "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt"
+          "${CMAKE_SOURCE_DIR}/assets/fonts/Rasa-Bold.ttf"
+          "${CMAKE_SOURCE_DIR}/assets/fonts/Rasa-OFL.txt"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/black_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_shadow.png"
@@ -148,6 +156,8 @@ install(FILES
   "${SUITE_LV2_BUNDLE}/manifest.ttl"
   "${SUITE_LV2_BUNDLE}/Jost-ExtraBold.ttf"
   "${SUITE_LV2_BUNDLE}/OFL.txt"
+  "${SUITE_LV2_BUNDLE}/Rasa-Bold.ttf"
+  "${SUITE_LV2_BUNDLE}/Rasa-OFL.txt"
   "${SUITE_LV2_BUNDLE}/blue_bass.png"
   "${SUITE_LV2_BUNDLE}/black_bass.png"
   "${SUITE_LV2_BUNDLE}/blue_shadow.png"
@@ -178,6 +188,8 @@ add_custom_command(TARGET suite_bass_clap POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
           "${CMAKE_SOURCE_DIR}/assets/fonts/Jost-ExtraBold.ttf"
           "${CMAKE_SOURCE_DIR}/assets/fonts/OFL.txt"
+          "${CMAKE_SOURCE_DIR}/assets/fonts/Rasa-Bold.ttf"
+          "${CMAKE_SOURCE_DIR}/assets/fonts/Rasa-OFL.txt"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/black_bass.png"
           "${CMAKE_SOURCE_DIR}/assets/bass/blue_shadow.png"

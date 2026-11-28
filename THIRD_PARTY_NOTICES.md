@@ -11,8 +11,9 @@ Developer Challenge entry.
 
 The sample library is not bundled with the plugin. The instrument loads it
 from a user folder and credits the author in the editor and in this notice.
-The instrument photographs used in the editor are the CC0 product photos from
-the same library's user guide, by Drogomir Smolken.
+The stylized instrument illustrations are prepared for this project; the
+original CC0 product photos from the library's user guide were used as design
+references.
 
 ## sfizz
 
@@ -26,3 +27,8 @@ Vendored under `third_party/sfizz`.
 
 The editor uses **Jost ExtraBold** by indestructible type*, licensed under the
 SIL Open Font License 1.1. See `OFL.txt` next to the font.
+
+## Rasa
+
+The bass labels use **Rasa Bold** by Rosetta Type Foundry, licensed under the
+SIL Open Font License 1.1. See `Rasa-OFL.txt` next to the font.

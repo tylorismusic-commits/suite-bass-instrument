@@ -36,6 +36,8 @@ enum ParamId : uint32_t {
   P_UNISON,
   P_WIDTH,
   P_OUTPUT,
+  P_LEGATO,        // Off / Slide / Hammer-Pull / Auto
+  P_ALT_PICK,      // Off / 1-8 / 1-16 / 1-32
   P_COUNT
 };
 
@@ -63,6 +65,9 @@ inline constexpr const char* kArticLabels[] = {"Pluck", "Ghost", "Staccato",
                                                "Behind bridge",
                                                "Behind bridge open"};
 inline constexpr const char* kWarmLabels[] = {"Normal", "Warm"};
+inline constexpr const char* kLegatoLabels[] = {"Off", "Slide", "Hammer/Pull",
+                                                 "Auto"};
+inline constexpr const char* kAltPickLabels[] = {"Off", "1/8", "1/16", "1/32"};
 
 template <size_t N>
 constexpr Labels labels(const char* const (&names)[N]) {
@@ -116,6 +121,10 @@ inline constexpr ParamSpec kParamSpecs[P_COUNT] = {
     {"width", "Width", "Space", 0.0, 1.0, 1.0, false, false, false, nullptr, {}},
     {"output", "Output", "Output", 0.0, 1.0, 2.0 / 3.0, false, false, false,
      "dB", {}},
+    {"legato", "Legato", "Performance", 0.0, 3.0, 0.0, true, false, false,
+     nullptr, labels(kLegatoLabels)},
+    {"alt_pick", "Alt Pick", "Performance", 0.0, 3.0, 0.0, true, false,
+     false, nullptr, labels(kAltPickLabels)},
 };
 
 static_assert(sizeof(kParamSpecs) / sizeof(kParamSpecs[0]) == P_COUNT,
@@ -233,6 +242,8 @@ struct Params {
   int program = 0;
   bool warm = false;
   int artic = 0;
+  int legato = 0;
+  int altPick = 0;
   bool mono = false;
   bool lowStr = false;
   float swell = 0.0f;
@@ -261,6 +272,8 @@ inline Params paramsFrom(const Shared& s) noexcept {
   p.program = static_cast<int>(s.get(P_PROGRAM) + 0.5);
   p.warm = s.get(P_WARM) > 0.5;
   p.artic = static_cast<int>(s.get(P_ARTIC) + 0.5);
+  p.legato = static_cast<int>(s.get(P_LEGATO) + 0.5);
+  p.altPick = static_cast<int>(s.get(P_ALT_PICK) + 0.5);
   p.mono = s.get(P_MONO) > 0.5;
   p.lowStr = s.get(P_LOW_STR) > 0.5;
   p.swell = static_cast<float>(s.get(P_SWELL));

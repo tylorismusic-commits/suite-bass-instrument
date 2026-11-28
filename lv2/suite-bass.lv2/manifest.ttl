@@ -41,6 +41,8 @@
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "unison" ; ui:protocol ui:floatProtocol ] ,
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "width" ; ui:protocol ui:floatProtocol ] ,
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "output" ; ui:protocol ui:floatProtocol ] ,
+        [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "legato" ; ui:protocol ui:floatProtocol ] ,
+        [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "alt_pick" ; ui:protocol ui:floatProtocol ] ,
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "out_peak_l" ; ui:protocol ui:floatProtocol ] ,
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "out_peak_r" ; ui:protocol ui:floatProtocol ] ,
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "library_state" ; ui:protocol ui:floatProtocol ] ,
@@ -49,5 +51,7 @@
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "note_velocity" ; ui:protocol ui:floatProtocol ] ,
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "note_trigger" ; ui:protocol ui:floatProtocol ] ,
         [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "note_gate" ; ui:protocol ui:floatProtocol ] ,
-        [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "out_level" ; ui:protocol ui:floatProtocol ] ;
+        [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "out_level" ; ui:protocol ui:floatProtocol ] ,
+        [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "ui_artic" ; ui:protocol ui:floatProtocol ] ,
+        [ ui:plugin <https://github.com/tylorismusic-commits/suite-bass-instrument> ; ui:symbol "ui_legato" ; ui:protocol ui:floatProtocol ] ;
     rdfs:seeAlso <suite_bass.ttl> .

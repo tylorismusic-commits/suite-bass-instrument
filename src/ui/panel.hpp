@@ -4,6 +4,7 @@
 
 #include <cairo.h>
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -12,7 +13,7 @@
 namespace suite {
 
 constexpr int kPanelWidth = 1040;
-constexpr int kPanelHeight = 640;
+constexpr int kPanelHeight = 580;
 
 struct PanelState {
   int program = 0;
@@ -31,6 +32,12 @@ struct PanelState {
   int libraryState = 0;
   int loadedProgram = -1;
   float outPeak = 0.0f;
+  bool keyswitchHelp = false;
+  bool presetOpen = false;
+  bool presetEdited = false;
+  int preset = -1;
+  int legato = 0;
+  int altPick = 0;
 };
 
 class Panel {
@@ -50,8 +57,23 @@ public:
                    bool fine);
   bool pointerMove(Shared& shared, PanelState& state, double x, double y,
                    bool fine);
+  bool pointerScroll(Shared& shared, PanelState& state, double x, double y,
+                     double delta, bool fine);
   void pointerUp();
   bool dragging() const { return dragParam_ >= 0; }
+
+  // Centre of the dot drawn for a note, in panel coordinates. Useful for
+  // hit-testing/accessibility and for verifying that clicks audition the note
+  // the dot represents.
+  bool photoDotCenter(const PanelState& state, int note, double* x,
+                      double* y) const;
+
+  // Apply one of the factory presets to the shared parameter state.
+  void applyPreset(Shared& shared, PanelState& state, int index) const;
+
+  // Fired when the user clicks a fret on the instrument: note is a standard
+  // 5-string bass MIDI note, on=true on press and false on release.
+  std::function<void(int note, bool on)> onAudition;
 
   struct Rect {
     double x, y, w, h;
@@ -59,7 +81,7 @@ public:
   std::vector<Rect> widgetRects() const;
 
 private:
-  enum class Kind { Knob, Button, Pill, Tab };
+  enum class Kind { Knob, Button, Pill, Tab, Help };
 
   struct Widget {
     Kind kind = Kind::Knob;
@@ -84,12 +106,18 @@ private:
   void drawPill(cairo_t* cr, const Widget& w, bool lit) const;
   void drawTab(cairo_t* cr, const Widget& w, bool lit) const;
   void drawValueBubble(cairo_t* cr, uint32_t param, double value) const;
+  void drawKeyswitchHelp(cairo_t* cr, const PanelState& state) const;
+  void drawPresetBrowser(cairo_t* cr, const PanelState& state) const;
   bool hitWidget(const Widget& w, double x, double y) const;
+  bool hitFretboard(const PanelState& state, double x, double y,
+                    int* note) const;
 
   void text(cairo_t* cr, const char* s, double x, double y, double size,
             int align, double r, double g, double b) const;
   void text(cairo_t* cr, const std::string& s, double x, double y, double size,
             int align, double r, double g, double b) const;
+  void textRasa(cairo_t* cr, const char* s, double x, double y, double size,
+                int align, double r, double g, double b) const;
 
   std::string valueText(uint32_t param, const Shared& shared) const;
   static std::string noteName(int key);
@@ -101,6 +129,9 @@ private:
   double dragStartValue_ = 0.0;
   double mouseX_ = 0.0;
   double mouseY_ = 0.0;
+  bool auditionActive_ = false;
+  int auditionNote_ = -1;
+  mutable int accentProgram_ = 0;
   uint32_t lastClickParam_ = 0xffffffffu;
   double lastClickTime_ = -1.0;
 
@@ -108,6 +139,8 @@ private:
   void* ft_ = nullptr;
   void* ftFace_ = nullptr;
   cairo_font_face_t* font_ = nullptr;
+  cairo_font_face_t* rasaFont_ = nullptr;
+  void* rasaFtFace_ = nullptr;
   cairo_surface_t* bluePhoto_ = nullptr;
   cairo_surface_t* blackPhoto_ = nullptr;
   cairo_surface_t* blueShadow_ = nullptr;

@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "engine.hpp"
+#include "keyswitch.hpp"
 #include "params.hpp"
 #include "ui/geometry.hpp"
 #include "ui/panel.hpp"
@@ -62,7 +63,18 @@ double fitScaleForScreen() {
 
 class Editor {
 public:
-  Editor(Shared& shared, Engine& engine) : shared_(shared), engine_(engine) {}
+  Editor(Shared& shared, Engine& engine) : shared_(shared), engine_(engine) {
+    panel_.onAudition = [this](int note, bool on) {
+      if (on) {
+        engine_.noteOn(note, 110);
+      } else {
+        engine_.noteOff(note, 0);
+      }
+      if (requestFlush) {
+        requestFlush();
+      }
+    };
+  }
 
   std::function<void()> requestFlush;
 
@@ -243,6 +255,11 @@ private:
         const double y = ev.xbutton.y / s;
         if (ev.xbutton.button == Button1) {
           panel_.pointerDown(shared_, state_, x, y, fine);
+        } else if (ev.xbutton.button == Button4 ||
+                   ev.xbutton.button == Button5) {
+          panel_.pointerScroll(shared_, state_, x, y,
+                               ev.xbutton.button == Button4 ? 1.0 : -1.0,
+                               fine);
         }
         break;
       }
@@ -444,18 +461,61 @@ void applyEvents(Plugin* s, const clap_input_events_t* in) {
       }
     } else if (hdr->type == CLAP_EVENT_NOTE_ON) {
       const auto* n = reinterpret_cast<const clap_event_note_t*>(hdr);
-      s->engine.noteOn(n->key, static_cast<int>(n->velocity * 127.0 + 0.5));
+      const bool black = s->shared.get(P_PROGRAM) > 0.5;
+      const bool legato = isLegatoKeyswitch(n->key);
+      const bool normalKey = n->key == kNormalKey;
+      const bool artic = black && isKeyswitch(n->key) && !normalKey;
+      if (legato) {
+        const int mode = legatoFromKeyswitch(n->key);
+        s->shared.set(P_LEGATO, mode);
+        s->engine.setLegatoMode(mode);
+      } else if (normalKey) {
+        s->shared.set(P_LEGATO, 0);
+        s->shared.set(P_ARTIC, 0);
+        s->engine.setLegatoMode(0);
+      } else if (artic) {
+        s->shared.set(P_ARTIC, articFromKeyswitch(n->key));
+      } else {
+        s->engine.noteOn(n->key, static_cast<int>(n->velocity * 127.0 + 0.5));
+      }
     } else if (hdr->type == CLAP_EVENT_NOTE_OFF ||
                hdr->type == CLAP_EVENT_NOTE_CHOKE) {
       const auto* n = reinterpret_cast<const clap_event_note_t*>(hdr);
-      s->engine.noteOff(n->key, static_cast<int>(n->velocity * 127.0 + 0.5));
+      const bool black = s->shared.get(P_PROGRAM) > 0.5;
+      const bool legato = isLegatoKeyswitch(n->key);
+      const bool normalKey = n->key == kNormalKey;
+      const bool artic = black && isKeyswitch(n->key) && !normalKey;
+      if (!legato && !normalKey && !artic) {
+        s->engine.noteOff(n->key, static_cast<int>(n->velocity * 127.0 + 0.5));
+      }
     } else if (hdr->type == CLAP_EVENT_MIDI) {
       const auto* m = reinterpret_cast<const clap_event_midi_t*>(hdr);
       const uint8_t status = m->data[0] & 0xF0;
+      const bool black = s->shared.get(P_PROGRAM) > 0.5;
+      const bool legato = isLegatoKeyswitch(m->data[1]);
+      const bool normalKey = m->data[1] == kNormalKey;
+      const bool artic = black && isKeyswitch(m->data[1]) && !normalKey;
       if (status == 0x90 && m->data[2] > 0) {
-        s->engine.noteOn(m->data[1], m->data[2]);
+        if (legato) {
+          const int mode = legatoFromKeyswitch(m->data[1]);
+          s->shared.set(P_LEGATO, mode);
+          s->engine.setLegatoMode(mode);
+        } else if (normalKey) {
+          s->shared.set(P_LEGATO, 0);
+          s->shared.set(P_ARTIC, 0);
+          s->engine.setLegatoMode(0);
+        } else if (artic) {
+          s->shared.set(P_ARTIC, articFromKeyswitch(m->data[1]));
+        } else {
+          s->engine.noteOn(m->data[1], m->data[2]);
+        }
       } else if (status == 0x80 || (status == 0x90 && m->data[2] == 0)) {
-        s->engine.noteOff(m->data[1], m->data[2]);
+        if (!legato && !normalKey && !artic) {
+          s->engine.noteOff(m->data[1], m->data[2]);
+        }
+      } else if (status == 0xE0) {
+        const int value = ((m->data[2] & 0x7F) << 7) | (m->data[1] & 0x7F);
+        s->engine.pitchBend(static_cast<float>(value - 8192) / 8192.0f);
       } else if (status == 0xB0) {
         if (m->data[1] == 123 || m->data[1] == 120) {
           s->engine.allNotesOff();
@@ -686,6 +746,9 @@ clap_process_status pluginProcess(const clap_plugin_t* p,
   Plugin* s = self(p);
   if (!proc) return CLAP_PROCESS_CONTINUE;
   const uint32_t frames = proc->frames_count;
+  if (proc->transport) {
+    s->engine.setTempo(proc->transport->tempo);
+  }
   if (proc->in_events) {
     applyEvents(s, proc->in_events);
   }
@@ -712,10 +775,30 @@ clap_process_status pluginProcess(const clap_plugin_t* p,
   return CLAP_PROCESS_CONTINUE;
 }
 
+uint32_t noteNameCount(const clap_plugin_t*) {
+  return static_cast<uint32_t>(kNoteNameCount);
+}
+
+bool noteNameGet(const clap_plugin_t*, uint32_t index,
+                 clap_note_name_t* out) {
+  if (index >= static_cast<uint32_t>(kNoteNameCount) || !out) {
+    return false;
+  }
+  std::memset(out, 0, sizeof(*out));
+  writeName(out->name, kNoteNameNames[index]);
+  out->port = -1;
+  out->key = static_cast<int16_t>(kNoteNameKeys[index]);
+  out->channel = -1;
+  return true;
+}
+
+const clap_plugin_note_name_t kNoteNameExt = {noteNameCount, noteNameGet};
+
 const void* pluginGetExtension(const clap_plugin_t*, const char* id) {
   if (std::strcmp(id, CLAP_EXT_PARAMS) == 0) return &kParamsExt;
   if (std::strcmp(id, CLAP_EXT_AUDIO_PORTS) == 0) return &kAudioPortsExt;
   if (std::strcmp(id, CLAP_EXT_NOTE_PORTS) == 0) return &kNotePortsExt;
+  if (std::strcmp(id, CLAP_EXT_NOTE_NAME) == 0) return &kNoteNameExt;
   if (std::strcmp(id, CLAP_EXT_STATE) == 0) return &kStateExt;
   if (std::strcmp(id, CLAP_EXT_GUI) == 0) return &kGuiExt;
   return nullptr;

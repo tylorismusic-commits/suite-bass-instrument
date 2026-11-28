@@ -34,6 +34,10 @@ namespace {
 constexpr const char* kUiUri =
     "https://github.com/tylorismusic-commits/suite-bass-instrument#ui";
 constexpr uint32_t kFirstParam = 3;
+constexpr uint32_t kUiNotePort = kFirstParam + suite::P_COUNT + 9;
+constexpr uint32_t kUiGatePort = kFirstParam + suite::P_COUNT + 10;
+constexpr uint32_t kUiArticPort = kFirstParam + suite::P_COUNT + 11;
+constexpr uint32_t kUiLegatoPort = kFirstParam + suite::P_COUNT + 12;
 constexpr auto kFrameInterval = std::chrono::milliseconds(33);
 
 struct Ui {
@@ -133,6 +137,12 @@ struct Ui {
         if (ev.xbutton.button == Button1) {
           panel.pointerDown(shared, state, toLogicalX(ev.xbutton.x),
                             toLogicalY(ev.xbutton.y), fine);
+        } else if (ev.xbutton.button == Button4 ||
+                   ev.xbutton.button == Button5) {
+          panel.pointerScroll(shared, state, toLogicalX(ev.xbutton.x),
+                              toLogicalY(ev.xbutton.y),
+                              ev.xbutton.button == Button4 ? 1.0 : -1.0,
+                              fine);
         }
         dirty = true;
         break;
@@ -227,6 +237,15 @@ LV2UI_Handle uiInstantiate(const LV2UI_Descriptor*, const char* /*pluginUri*/,
 
   auto* ui = new Ui();
   ui->write = write;
+  ui->panel.onAudition = [ui](int note, bool on) {
+    if (!ui->write) {
+      return;
+    }
+    const float n = static_cast<float>(note);
+    const float g = on ? 1.0f : 0.0f;
+    ui->write(ui->controller, kUiNotePort, sizeof(float), 0, &n);
+    ui->write(ui->controller, kUiGatePort, sizeof(float), 0, &g);
+  };
   ui->controller = controller;
   ui->hostResize = hostResize;
 
@@ -365,6 +384,14 @@ void uiPortEvent(LV2UI_Handle handle, uint32_t port, uint32_t size,
       break;
     case kMeterBase + 8:
       ui->shared.outPeak.store(v);
+      break;
+    case kUiArticPort:
+      ui->shared.setFromHost(suite::P_ARTIC, static_cast<double>(v));
+      ui->dirty = true;
+      break;
+    case kUiLegatoPort:
+      ui->shared.setFromHost(suite::P_LEGATO, static_cast<double>(v));
+      ui->dirty = true;
       break;
     default:
       break;

@@ -1,4 +1,6 @@
 build/
+build-*/
 dist/
 *.png
 !docs/*.png
+!assets/bass/*.png

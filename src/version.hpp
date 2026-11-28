@@ -3,9 +3,9 @@
 #pragma once
 
 namespace suite {
-constexpr const char* kVersion = "0.1.0";
+constexpr const char* kVersion = "0.2.0";
 constexpr int kVersionMajor = 0;
-constexpr int kVersionMinor = 1;
+constexpr int kVersionMinor = 2;
 constexpr int kVersionMicro = 0;
 constexpr const char* kPluginName = "Suite Bass";
 constexpr const char* kPluginId = "com.tylorismusic.suitebass";

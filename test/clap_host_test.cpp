@@ -10,6 +10,7 @@
 #include <cstring>
 #include <vector>
 
+#include "keyswitch.hpp"
 #include "params.hpp"
 
 namespace {
@@ -94,6 +95,25 @@ int main(int argc, char** argv) {
     }
   }
 
+  const auto* noteNames = static_cast<const clap_plugin_note_name_t*>(
+      plugin->get_extension(plugin, CLAP_EXT_NOTE_NAME));
+  if (check(noteNames != nullptr, "note name extension")) {
+    check(noteNames->count(plugin) ==
+              static_cast<uint32_t>(suite::kNoteNameCount),
+          "keyswitch note-name count");
+    for (int i = 0; i < suite::kNoteNameCount; ++i) {
+      clap_note_name_t nn{};
+      if (check(noteNames->get(plugin, static_cast<uint32_t>(i), &nn),
+                "keyswitch note-name get")) {
+        check(nn.key == suite::kNoteNameKeys[i], "keyswitch note number");
+        check(std::strcmp(nn.name, suite::kNoteNameNames[i]) == 0,
+              "keyswitch note name");
+        check(nn.port == -1 && nn.channel == -1,
+              "keyswitch note applies to all ports/channels");
+      }
+    }
+  }
+
   const auto* audio = static_cast<const clap_plugin_audio_ports_t*>(
       plugin->get_extension(plugin, CLAP_EXT_AUDIO_PORTS));
   if (check(audio != nullptr, "audio ports")) {
@@ -167,6 +187,109 @@ int main(int argc, char** argv) {
   note.header.type = CLAP_EVENT_NOTE_OFF;
   eventList.event = &note.header;
   plugin->process(plugin, &proc);
+  eventList.event = nullptr;
+
+  // Select the black bass, then check that host keyswitch notes 12-16 update
+  // the articulation without being played as notes.
+  clap_event_param_value_t programEvent{};
+  programEvent.header.size = sizeof(programEvent);
+  programEvent.header.time = 0;
+  programEvent.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+  programEvent.header.type = CLAP_EVENT_PARAM_VALUE;
+  programEvent.param_id = suite::P_PROGRAM;
+  programEvent.note_id = -1;
+  programEvent.port_index = -1;
+  programEvent.channel = -1;
+  programEvent.key = -1;
+  programEvent.value = 1.0;
+  eventList.event = &programEvent.header;
+  plugin->process(plugin, &proc);
+  eventList.event = nullptr;
+
+  auto articValue = [&] {
+    double v = -1.0;
+    params->get_value(plugin, suite::P_ARTIC, &v);
+    return v;
+  };
+
+  clap_event_note_t keyswitch = note;
+  keyswitch.header.type = CLAP_EVENT_NOTE_ON;
+  keyswitch.key = 16;
+  keyswitch.velocity = 1.0;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(articValue() - 4.0) < 0.001, "keyswitch 16 = btb open");
+
+  keyswitch.key = 12;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(articValue() - 0.0) < 0.001, "keyswitch 12 = pluck");
+
+  keyswitch.header.type = CLAP_EVENT_NOTE_OFF;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(articValue() - 0.0) < 0.001,
+        "keyswitch release does not change articulation");
+  eventList.event = nullptr;
+
+  auto paramValue = [&](uint32_t id) {
+    double v = -1.0;
+    params->get_value(plugin, id, &v);
+    return v;
+  };
+
+  keyswitch.header.type = CLAP_EVENT_NOTE_ON;
+  keyswitch.velocity = 1.0;
+  keyswitch.key = 9;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(paramValue(suite::P_LEGATO) - 1.0) < 0.001,
+        "legato keyswitch 9 = slide");
+
+  keyswitch.key = 10;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(paramValue(suite::P_LEGATO) - 2.0) < 0.001,
+        "legato keyswitch 10 = hammer/pull");
+
+  keyswitch.key = 8;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(paramValue(suite::P_LEGATO) - 0.0) < 0.001,
+        "legato keyswitch 8 = off");
+
+  // Key 12 is the normal/pluck reset on both basses: it must clear the
+  // legato mode as well as select Pluck on black.
+  programEvent.value = 1.0;
+  eventList.event = &programEvent.header;
+  plugin->process(plugin, &proc);
+  keyswitch.key = 10;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(paramValue(suite::P_LEGATO) - 2.0) < 0.001,
+        "black legato armed before normal reset");
+  keyswitch.key = 12;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(paramValue(suite::P_LEGATO) - 0.0) < 0.001,
+        "black normal key turns legato off");
+  check(std::fabs(paramValue(suite::P_ARTIC) - 0.0) < 0.001,
+        "black normal key selects pluck");
+
+  // Blue normal: key 12 resets legato and articulation too.
+  keyswitch.key = 9;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  programEvent.value = 0.0;
+  eventList.event = &programEvent.header;
+  plugin->process(plugin, &proc);
+  keyswitch.key = 12;
+  eventList.event = &keyswitch.header;
+  plugin->process(plugin, &proc);
+  check(std::fabs(paramValue(suite::P_LEGATO) - 0.0) < 0.001,
+        "blue normal key turns legato off");
+  check(std::fabs(paramValue(suite::P_ARTIC) - 0.0) < 0.001,
+        "blue normal key selects pluck");
   eventList.event = nullptr;
 
   // Exercise the editor under the host's X11 display.
