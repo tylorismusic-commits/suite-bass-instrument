@@ -60,6 +60,8 @@
 - Version is now shown from a single source (`version.hpp`).
 - The GitHub release also carries the original Karoryfer sample archive as a
   separate CC0 asset, with the original source links retained.
+- Added `install.sh` for one-command Linux installation of the plugin and the
+  CC0 sample library. It is included in the GitHub release and Gumroad product.
 
 ## 0.1.0 — 2026-11-27
 

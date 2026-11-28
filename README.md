@@ -36,6 +36,32 @@ The GitHub release also carries the original archive as a separate asset
 `~/.local/share/suite-bass-instrument/Black_And_Blue_Basses/`. The original
 Karoryfer source links are retained above and in the release notes.
 
+## One-command install
+
+The GitHub release and the Gumroad product include `install.sh`. Download it
+next to the plugin archive and run:
+
+```sh
+bash install.sh
+```
+
+It installs the CLAP and LV2 bundles into `~/.clap` and `~/.lv2`, downloads the
+original CC0 sample library (about 1 GB) if it is not already present, and
+installs it under `~/.local/share/suite-bass-instrument/Black_And_Blue_Basses/`.
+It needs Linux x86_64, `curl` or `wget`, `tar`, and `unzip` (or `python3`), and
+roughly 2.5 GB of free temporary space.
+
+Useful options:
+
+```sh
+bash install.sh --plugin-only   # plugin only
+bash install.sh --samples-only  # samples only
+bash install.sh --force         # reinstall existing files
+```
+
+Custom folders are supported with `CLAP_DIR`, `LV2_DIR` and
+`SUITE_BASS_LIBRARY`.
+
 ## Features
 
 - **Blue / Black** bass selection (blue picked bridge pickup, black
