@@ -62,6 +62,8 @@
   separate CC0 asset, with the original source links retained.
 - Added `install.sh` for one-command Linux installation of the plugin and the
   CC0 sample library. It is included in the GitHub release and Gumroad product.
+- The Gumroad product now also carries the original 1 GB CC0 sample archive
+  directly, alongside the plugin and installer.
 
 ## 0.1.0 — 2026-11-27
 

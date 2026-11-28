@@ -31,15 +31,16 @@ it so this file exists:
 Alternatively set `SUITE_BASS_LIBRARY` to the folder that contains `Programs/`.
 The editor reports `LIBRARY MISSING` when it cannot find the library.
 
-The GitHub release also carries the original archive as a separate asset
-(`Black_And_Blue_Basses_1002.zip`). If you use that copy, unzip it into
-`~/.local/share/suite-bass-instrument/Black_And_Blue_Basses/`. The original
-Karoryfer source links are retained above and in the release notes.
+The GitHub release and Gumroad product also carry the original archive as a
+separate asset (`Black_And_Blue_Basses_1002.zip`). If you use that copy, unzip
+it into `~/.local/share/suite-bass-instrument/Black_And_Blue_Basses/`. The
+original Karoryfer source links are retained above and in the release notes.
 
 ## One-command install
 
-The GitHub release and the Gumroad product include `install.sh`. Download it
-next to the plugin archive and run:
+The Gumroad product includes the plugin archive, `install.sh`, and the full
+sample archive. The GitHub release carries the same three assets. Download
+them into one folder and run:
 
 ```sh
 bash install.sh
