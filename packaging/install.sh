@@ -8,10 +8,11 @@
 # printed at the end.
 set -euo pipefail
 
-VERSION="0.2.0"
+VERSION="0.2.1"
+SAMPLES_VERSION="0.2.0"
 PLUGIN_URL="https://github.com/tylorismusic-commits/suite-bass-instrument/releases/download/v${VERSION}/suite-bass-${VERSION}-linux-x86_64.tar.gz"
-SAMPLES_URL="https://github.com/tylorismusic-commits/suite-bass-instrument/releases/download/v${VERSION}/Black_And_Blue_Basses_1002.zip"
-PLUGIN_SHA256="cc7ce9a7edd109babbd1ebdc72494b1c74422824ef5226114e49b862dca0fb96"
+SAMPLES_URL="https://github.com/tylorismusic-commits/suite-bass-instrument/releases/download/v${SAMPLES_VERSION}/Black_And_Blue_Basses_1002.zip"
+PLUGIN_SHA256="ae74b892830435e978482318014c8f09c1f76fd42e3350ae27db7fa208efd628"
 SAMPLES_SHA256="cf77fc782abf996826fe75cfd948d356968de7c8b967c471c6a433835d2b4f55"
 
 CLAP_DIR="${CLAP_DIR:-$HOME/.clap}"
