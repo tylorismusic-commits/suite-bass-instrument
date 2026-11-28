@@ -592,8 +592,10 @@ bool notePortsInfo(const clap_plugin_t*, uint32_t index, bool isInput,
   }
   std::memset(info, 0, sizeof(*info));
   info->id = 0;
-  info->supported_dialects = CLAP_NOTE_DIALECT_CLAP;
-  info->preferred_dialect = CLAP_NOTE_DIALECT_CLAP;
+  // Pitch bend and CC are MIDI-only in CLAP. Advertising the CLAP dialect
+  // alone makes hosts drop them, so accept both and prefer MIDI.
+  info->supported_dialects = CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI;
+  info->preferred_dialect = CLAP_NOTE_DIALECT_MIDI;
   writeName(info->name, "Notes");
   return true;
 }

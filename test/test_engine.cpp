@@ -110,5 +110,65 @@ int main() {
     return 5;
   }
 
+  // Host pitch bend must actually move the rendered pitch. Estimate the
+  // fundamental by autocorrelation at centre and at full upward bend; the SFZ
+  // default range is +/-200 cents, so the upward ratio is about 1.12.
+  engine.allNotesOff();
+  shared.set(suite::P_ALT_PICK, 0);
+  for (int i = 0; i < 8; ++i) {
+    engine.process(l.data(), r.data(), 512);
+  }
+  auto measurePitch = [&](int blocks, float* peakOut) {
+    std::vector<float> buf;
+    std::vector<float> ll(512), rr(512);
+    for (int b = 0; b < blocks; ++b) {
+      engine.process(ll.data(), rr.data(), 512);
+      buf.insert(buf.end(), ll.begin(), ll.end());
+    }
+    double mean = 0.0;
+    for (float x : buf) {
+      mean += x;
+    }
+    mean /= static_cast<double>(buf.size());
+    float peak = 0.0f;
+    for (float& x : buf) {
+      x = static_cast<float>(x - mean);
+      peak = std::max(peak, std::fabs(x));
+    }
+    *peakOut = peak;
+    // Bass fundamentals sit between about 24 and 200 Hz.
+    const int minLag = 48000 / 200;
+    const int maxLag = std::min(48000 / 24, static_cast<int>(buf.size()) / 2);
+    int bestLag = 0;
+    double best = -1.0;
+    for (int lag = minLag; lag <= maxLag; ++lag) {
+      double sum = 0.0;
+      for (size_t i = 0; i + lag < buf.size(); ++i) {
+        sum += static_cast<double>(buf[i]) * buf[i + lag];
+      }
+      if (sum > best) {
+        best = sum;
+        bestLag = lag;
+      }
+    }
+    return bestLag > 0 ? 48000.0 / bestLag : 0.0;
+  };
+  engine.noteOn(35, 100);
+  float centrePeak = 0.0f;
+  const double centreHz = measurePitch(32, &centrePeak);
+  engine.pitchBend(1.0f);
+  float bentPeak = 0.0f;
+  const double bentHz = measurePitch(32, &bentPeak);
+  engine.pitchBend(0.0f);
+  engine.noteOff(35, 0);
+  const double bendRatio = centreHz > 0.0 ? bentHz / centreHz : 0.0;
+  std::printf("pitch centre=%.2fHz bent=%.2fHz ratio=%.3f "
+              "(peaks %.3f / %.3f)\n",
+              centreHz, bentHz, bendRatio, centrePeak, bentPeak);
+  if (!(bendRatio > 1.05 && bendRatio < 1.25)) {
+    std::printf("pitch bend did not shift the pitch\n");
+    return 6;
+  }
+
   return peak > 0.001f ? 0 : 2;
 }

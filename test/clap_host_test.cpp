@@ -91,7 +91,14 @@ int main(int argc, char** argv) {
     clap_note_port_info_t info{};
     if (check(notes->count(plugin, true) == 1, "one note input") &&
         check(notes->get(plugin, 0, true, &info), "note port info")) {
-      std::printf("note input: %s\n", info.name);
+      check((info.supported_dialects & CLAP_NOTE_DIALECT_CLAP) != 0,
+            "note input accepts CLAP notes");
+      check((info.supported_dialects & CLAP_NOTE_DIALECT_MIDI) != 0,
+            "note input accepts MIDI (pitch bend and CC)");
+      check(info.preferred_dialect == CLAP_NOTE_DIALECT_MIDI,
+            "note input prefers the MIDI dialect");
+      std::printf("note input: %s (dialects 0x%x, preferred 0x%x)\n",
+                  info.name, info.supported_dialects, info.preferred_dialect);
     }
   }
 
@@ -186,6 +193,63 @@ int main(int argc, char** argv) {
 
   note.header.type = CLAP_EVENT_NOTE_OFF;
   eventList.event = &note.header;
+  plugin->process(plugin, &proc);
+  eventList.event = nullptr;
+
+  // The port prefers MIDI, so hosts deliver note on/off and pitch bend as raw
+  // MIDI. Play through that path and sweep the wheel; a host that only saw the
+  // CLAP dialect (the old bug) would never send the 0xE0 event at all.
+  clap_event_midi_t midi{};
+  midi.header.size = sizeof(midi);
+  midi.header.time = 0;
+  midi.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+  midi.header.type = CLAP_EVENT_MIDI;
+  midi.port_index = 0;
+
+  midi.data[0] = 0x90;
+  midi.data[1] = 35;
+  midi.data[2] = 100;
+  eventList.event = &midi.header;
+  plugin->process(plugin, &proc);
+  eventList.event = nullptr;
+
+  float midiPeak = 0.0f;
+  bool midiFinite = true;
+  for (int block = 0; block < 64; ++block) {
+    plugin->process(plugin, &proc);
+    for (int i = 0; i < 512; ++i) {
+      if (!std::isfinite(l[i]) || !std::isfinite(r[i])) {
+        midiFinite = false;
+      }
+      midiPeak = std::max(midiPeak, std::fabs(l[i]));
+    }
+  }
+  check(midiFinite, "MIDI note output is finite");
+  check(midiPeak > 0.001f, "MIDI note produces audio");
+
+  midi.data[0] = 0xE0;
+  midi.data[1] = 0x7F;
+  midi.data[2] = 0x7F; // maximum upward bend
+  eventList.event = &midi.header;
+  bool bendFinite = true;
+  for (int block = 0; block < 8; ++block) {
+    plugin->process(plugin, &proc);
+    for (int i = 0; i < 512; ++i) {
+      if (!std::isfinite(l[i]) || !std::isfinite(r[i])) {
+        bendFinite = false;
+      }
+    }
+  }
+  check(bendFinite, "pitch bend output is finite");
+
+  midi.data[1] = 0x00;
+  midi.data[2] = 0x40; // return to centre
+  plugin->process(plugin, &proc);
+
+  midi.data[0] = 0x80;
+  midi.data[1] = 35;
+  midi.data[2] = 0;
+  eventList.event = &midi.header;
   plugin->process(plugin, &proc);
   eventList.event = nullptr;
 

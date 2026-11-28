@@ -1,6 +1,6 @@
 # Suite Bass
 
-**Version 0.2.0** · GPL-3.0-or-later · CLAP + LV2 · Linux
+**Version 0.2.1** · GPL-3.0-or-later · CLAP + LV2 · Linux
 
 A modern instrument interface around the free **Karoryfer Black And Blue
 Basses** sample library: a black hollowbody played with the fingers and a blue

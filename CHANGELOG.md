@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 — 2026-11-28
+
+- Fixed pitch bend in the CLAP build. The note port advertised only the CLAP
+  note dialect, so hosts such as REAPER never sent the MIDI pitch-bend event
+  drawn in the piano roll. The port now accepts CLAP **and** MIDI and prefers
+  MIDI, which also carries CC and the note data hosts already send. The LV2
+  build was already correct.
+- Added host-test coverage for the advertised dialects and for raw MIDI
+  note-on/off and `0xE0` pitch-bend events.
+
 ## 0.2.0 — 2026-11-27
 
 - New stylized instrument illustrations for both basses, replacing the photo
