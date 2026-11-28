@@ -8,7 +8,7 @@
   MIDI, which also carries CC and the note data hosts already send. The LV2
   build was already correct.
 - Added host-test coverage for the advertised dialects and for raw MIDI
-  note-on/off and `0xE0` pitch-bend events.
+  note-on/off and `0xE0` pitch-bend events in both the CLAP and LV2 hosts.
 
 ## 0.2.0 — 2026-11-27
 

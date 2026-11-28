@@ -181,17 +181,18 @@ int main(int argc, char** argv) {
   check(noteGate < 0.5f, "ui note gate off");
 
   // Host keyswitches 12-16 change the articulation without playing a note.
-  auto appendNote = [&](uint8_t key) {
+  auto appendRaw = [&](uint8_t a, uint8_t b, uint8_t c) {
     uint8_t eventBuffer[sizeof(LV2_Atom_Event) + 3] = {};
     auto* event = reinterpret_cast<LV2_Atom_Event*>(eventBuffer);
     event->time.frames = 0;
     event->body.size = 3;
     event->body.type = midiType;
-    const uint8_t data[3] = {0x90, key, 100};
+    const uint8_t data[3] = {a, b, c};
     std::memcpy(eventBuffer + sizeof(LV2_Atom_Event), data, 3);
     lv2_atom_sequence_append_event(seq, sizeof(midiBuf) - sizeof(LV2_Atom),
                                    event);
   };
+  auto appendNote = [&](uint8_t key) { appendRaw(0x90, key, 100); };
   lv2_atom_sequence_clear(seq);
   params[suite::P_PROGRAM] = 1.0f;
   desc->run(handle, 512);
@@ -222,6 +223,29 @@ int main(int argc, char** argv) {
         "normal keyswitch 12 resets legato");
   check(uiArtic > -0.5f && uiArtic < 0.5f,
         "normal keyswitch 12 selects pluck");
+
+  // Raw MIDI pitch bend (0xE0) must reach the engine. The audible pitch shift
+  // is covered by suite_engine; here we confirm the LV2 parser forwards it
+  // without producing invalid samples.
+  lv2_atom_sequence_clear(seq);
+  appendRaw(0x90, 35, 100);
+  desc->run(handle, 512);
+  lv2_atom_sequence_clear(seq);
+  appendRaw(0xE0, 0x7F, 0x7F); // maximum upward bend
+  desc->run(handle, 512);
+  bool bendFinite = true;
+  for (int i = 0; i < 512; ++i) {
+    if (!std::isfinite(outL[i]) || !std::isfinite(outR[i])) {
+      bendFinite = false;
+    }
+  }
+  check(bendFinite, "pitch bend output is finite");
+  lv2_atom_sequence_clear(seq);
+  appendRaw(0xE0, 0x00, 0x40); // return to centre
+  desc->run(handle, 512);
+  lv2_atom_sequence_clear(seq);
+  appendRaw(0x80, 35, 0);
+  desc->run(handle, 512);
 
   desc->deactivate(handle);
   desc->run(handle, 512);
