@@ -58,6 +58,8 @@
 - Tightened the editor to 1040×580, removing the dead space below the control
   row while keeping the credit and status line.
 - Version is now shown from a single source (`version.hpp`).
+- The GitHub release also carries the original Karoryfer sample archive as a
+  separate CC0 asset, with the original source links retained.
 
 ## 0.1.0 — 2026-11-27
 

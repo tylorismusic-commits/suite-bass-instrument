@@ -9,10 +9,12 @@ Developer Challenge entry.
 - https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
 - https://shop.karoryfer.com/pages/free-black-and-blue-basses
 
-The sample library is not bundled with the plugin. The instrument loads it
-from a user folder and credits the author in the editor and in this notice.
-The stylized instrument illustrations are prepared for this project; the
-original CC0 product photos from the library's user guide were used as design
+The plugin source does not include the sample library. The packaged GitHub
+release also carries the original library archive as a separate CC0 asset, with
+the original source links retained. The instrument loads the library from a
+user folder and credits the author in the editor and in this notice. The
+stylized instrument illustrations are prepared for this project; the original
+CC0 product photos from the library's user guide were used as design
 references.
 
 ## sfizz

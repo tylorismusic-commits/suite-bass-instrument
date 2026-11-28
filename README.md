@@ -8,7 +8,9 @@ solidbody played with a pick, both 5-string and both mapped across a live
 fretboard with hit dots.
 
 > Samples: **Black And Blue Basses** by Drogomir Smolken / Karoryfer Samples,
-> released under CC0 1.0. This plugin does not redistribute the samples.
+> released under CC0 1.0. The plugin source does not include the samples; the
+> packaged GitHub release also carries the original library archive as a
+> separate CC0 asset.
 > https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
 
 The editor is 1040×580. Blue is the default bass on load.
@@ -28,6 +30,11 @@ it so this file exists:
 
 Alternatively set `SUITE_BASS_LIBRARY` to the folder that contains `Programs/`.
 The editor reports `LIBRARY MISSING` when it cannot find the library.
+
+The GitHub release also carries the original archive as a separate asset
+(`Black_And_Blue_Basses_1002.zip`). If you use that copy, unzip it into
+`~/.local/share/suite-bass-instrument/Black_And_Blue_Basses/`. The original
+Karoryfer source links are retained above and in the release notes.
 
 ## Features
 
